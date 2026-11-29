@@ -14,7 +14,9 @@ let relogio = null; // intervalo da contagem regressiva da tela de etapa
 let travaTela = null;
 
 const PAGAMENTOS = ["Pix", "Dinheiro", "Cartão de crédito", "Cartão de débito"];
-const LIMITE_GRATIS = 1024 ** 3; // 1 GB de arquivos no plano gratuito do Supabase
+// Supabase roda na VPS da SOS WF: o limite e o disco dela (15 GB livres na
+// instalacao). 10 GB e o teto planejado para fotos antes de mover para outro lugar.
+const LIMITE_FOTOS = 10 * 1024 ** 3;
 
 // ---------- dados ----------
 
@@ -833,8 +835,8 @@ async function telaAjustes() {
       "div",
       { class: "resumo" },
       el("div", {}, `Pendentes: ${pend.ordens} OS, ${pend.fotos} fotos`),
-      el("div", {}, `Fotos guardadas: ${(bytes / 1024 ** 2).toFixed(1)} MB (${((bytes / LIMITE_GRATIS) * 100).toFixed(1)}% de 1 GB grátis)`),
-      el("div", { class: "barra" }, el("div", { class: "barra__cheia", style: { width: `${Math.min(100, (bytes / LIMITE_GRATIS) * 100)}%` } })),
+      el("div", {}, `Fotos guardadas: ${(bytes / 1024 ** 2).toFixed(1)} MB (${((bytes / LIMITE_FOTOS) * 100).toFixed(1)}% dos 10 GB reservados na VPS)`),
+      el("div", { class: "barra" }, el("div", { class: "barra__cheia", style: { width: `${Math.min(100, (bytes / LIMITE_FOTOS) * 100)}%` } })),
       ultima ? el("div", { class: ultima.erro ? "alerta" : "suave" }, `Último envio ${dataHora(ultima.quando)}${ultima.erro ? `: ${ultima.erro}` : " ok"}`) : null
     ),
     el("label", { class: "campo" }, el("span", {}, "URL do projeto"), url),

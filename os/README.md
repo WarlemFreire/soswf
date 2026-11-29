@@ -53,20 +53,18 @@ ler no ponteiro.
 
 Para mudar um roteiro, edite `js/roteiros.js` e rode os testes.
 
-## Servidor (Supabase)
+## Servidor (Supabase na VPS)
 
 O app grava tudo no celular primeiro e envia quando tem sinal. O único
 arquivo que conhece o servidor é `js/sync.js`: trocar por Drive depois mexe
 só nele.
 
-1. Crie um projeto no Supabase.
-2. No SQL Editor, rode `supabase/schema.sql` (cria a tabela `ordens`, o bucket
-   privado `fotos` e as regras de acesso: só usuário logado lê e grava).
-3. Em Authentication, crie um usuário para você (e um para cada técnico).
-4. No app, em Ajustes: URL do projeto, chave anon, login.
+O Supabase roda **self-hosted na VPS** (`~/apps/supabase-os`, versão oficial
+`self-hosted/v0.8.5`), atrás do Nginx Proxy Manager em
+`https://supabase.soswf.com.br`. Ver `supabase/VPS.md`.
 
-Fotos ocupam ~250 KB cada (~5 MB por instalação). O plano gratuito tem 1 GB
-para arquivos, e Ajustes mostra quanto já foi usado.
+Fotos ocupam ~250 KB cada (~5 MB por instalação). O limite é o disco da VPS,
+e Ajustes mostra quanto já foi usado do teto de 10 GB.
 
 ## Testes
 
