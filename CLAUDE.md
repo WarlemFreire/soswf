@@ -1,0 +1,85 @@
+# Copiloto — memória de continuidade
+
+Arquivo lido automaticamente pelo Claude Code ao abrir este repositório.
+Atualize no fim de cada sessão de trabalho.
+
+## Quem é o usuário e como trabalhar
+- Motorista de aplicativo (Uber/99) que usa o Copiloto no dia a dia num Motorola.
+- Responder em português. Ser cético e sistemático, sempre com dados reais; não bajular.
+- Gosta de decisões em enquete clicável (AskUserQuestion).
+- Nunca criar PR sem pedido. Push só em `claude/fusao-rota500`; `main` só com aprovação.
+- Dados pessoais do backup (corridas, valores, placas) nunca vão para repositório, fixtures ou logs.
+- Senha da chave de assinatura: só no Secret `COPILOTO_KEYSTORE_PASSWORD` (mesma do Rota 500). Nunca no código.
+
+## Histórico das decisões
+- O Rota 500 (repo WarlemFreire/Rota-500, Android Java nativo, pacote br.com.soswf.rota500)
+  chegou à 0.9 e **não evolui mais**: o OCR dele nunca funcionou no aparelho.
+- O Copiloto é a base. Fusão "o melhor dos dois" feita na branch `claude/fusao-rota500`:
+  - Jornada esquecida (vinda do Rota 500) portada para o nativo do Copiloto.
+  - Botão "Buscar atualizações" instalando APK das Releases.
+  - Chave de assinatura fixa (reinstalação uma última vez; depois só atualiza).
+  - Jornada esquecida é encerrada ao abrir o app (com toast "desfazer").
+- Regra do dinheiro: saldo de plataforma **substitui**, avulso **soma**; saldos são total do dia.
+
+## Arquitetura
+- `copiloto/`: PWA (ES modules, IndexedDB, sem build). IndexedDB é a fonte da verdade.
+- `nativo/`: casca Capacitor 7, applicationId `com.soswf.copiloto`, minSdk 23, compileSdk 35,
+  AGP 8.7.2, Gradle 8.11.1. Sabores: `limpo` e `completo` (Copiloto+, semáforo de ofertas por
+  AccessibilityService + sobreposição).
+- Plugins próprios registrados em cada `MainActivity` (registerPlugin antes de super.onCreate):
+  `Jornada`, `Atualizacao` (+ `Semaforo` no completo).
+- Armadilha: `PluginCall.getLong` só aceita Long → ler números via `getData().opt` + `Number`.
+
+### Jornada esquecida (nativo, `nativo/android/app/src/main/java/com/soswf/copiloto/`)
+- `JornadaRegras` (puro, testável): 1 h ativo sem ganho ou 2 h de pausa → pergunta; 3 sem
+  resposta → encerra. Fim presumido: início da pausa / último ganho / início + 1 h. Escala 1..60
+  (60 = simulação, 1 min = 1 h).
+- `JornadaEstado` (SharedPreferences `copiloto_jornada`): retrato enviado pelo app + pendências.
+- `JornadaVigia`: notificação permanente 7101 (cronômetro, Pausar/Retomar/Encerrar),
+  perguntas 7102 (canal alto, vibra sem som), aviso 7103; alarme setAndAllowWhileIdle 5 min
+  (1 min na simulação).
+- `JornadaReceiver`: alarme, boot, atualização do pacote. `JornadaPlugin`: atualizar, pendencias, permissao.
+- Web: `js/retrato-jornada.js`, `js/jornada-nativa.js` (aplica pendências), `store.js`
+  (`fecharJornada({horaFim})`, `versaoDaJornada` contra corrida da carga inicial).
+
+### Atualização pelo app
+- `AtualizacaoEscolha` (regex `^copiloto-([a-z]+)-.+-b(\d+)\.apk$`, escolhe por sabor/build/canal)
+  e `AtualizacaoPlugin` (consulta releases de WarlemFreire/soswf, instala via PackageInstaller).
+- `js/atualizacao.js`: seção em Ajustes (versão, "Receber versões de teste", "Simular jornada
+  esquecida", Buscar atualizações). `config.js`: `canalTeste: true`, `simularVigia: false`.
+
+### Ajustes
+- `js/tela-config.js` em acordeão (blocos fechados que expandem): Metas e ritmo, Carro e
+  combustível, Plataformas, Semáforo, No carro, Aparência, Assistente, Dados/backup/planilha,
+  Atualização e testes (só no APK). CSS `.acordeao*` em `css/copiloto.css`.
+
+## Versões e CI
+- versionCode = `github.run_number`; versionName `2.0.0`, `2.0.0-teste.N` (commit com
+  `[publicar-teste]`), `2.0.0-dev.N`. Tags `copiloto-v…`; assets `copiloto-<sabor>-<versão>-b<N>.apk`.
+- `.github/workflows/apk.yml`: build assinado + Release (mantém as 5 últimas de teste).
+- `.github/workflows/simulacao.yml`: emulador API 34 (commit com `[simular]` ou dispatch).
+  Scripts em `nativo/scripts/simulacao/` (CDP no WebView do APK debug, dumpsys notification,
+  app falso com pacote `com.ubercab.driver`).
+- Chave: `nativo/android/assinatura/copiloto.p12` (SHA-256 58:48:6A…BD:F5), alias `copiloto`.
+- Releases publicadas: teste.43, teste.44, **teste.49** (a mais recente).
+
+## Testes
+- `./check.sh` → 289 testes JS + 41 Java (`nativo/scripts/testar-java.sh`, sem Android).
+- Simulação no emulador: jornada 6/6, semáforo 4/4 passando.
+
+## Bugs já corrigidos (não regredir)
+- `Oferta.MINUTOS` não lia "10 minutos" (semáforo dava ÓTIMA R$88/h para corrida de R$29/h).
+- 99 Motorista não vigiado: faltava `com.app99.driver` em `semaforo_acessibilidade.xml`.
+- Corrida da carga inicial apagando jornada recém-aberta.
+- `append(null)` em Ajustes na web.
+
+## Instalação no aparelho (Play Protect)
+- A proteção contra fraude (Brasil) bloqueia sideload com Acessibilidade + sobreposição:
+  desligar "Verificar apps com o Play Protect" só durante a instalação; depois, nas
+  informações do app, "Permitir configurações restritas" para ligar a Acessibilidade.
+
+## Pendências
+1. Usuário testar a teste.49 no celular real: atualização pelo botão, notificação da jornada,
+   semáforo lendo cartões reais da Uber e da 99 (nunca confirmado em aparelho real).
+2. Com aprovação, levar `claude/fusao-rota500` para `main` e publicar 2.0.0 estável.
+3. Limite conhecido: com ≥3 notificações agrupadas, a pergunta da jornada fica recolhida na cortina.
