@@ -49,7 +49,15 @@ public final class JornadaRegras {
      * @param perguntas   perguntas ja feitas e nao respondidas desde a referencia
      */
     public static Decisao avaliar(boolean pausado, long decorridoMs, int perguntas) {
-        long intervalo = pausado ? INTERVALO_PAUSA_MS : INTERVALO_ATIVO_MS;
+        return avaliar(pausado, decorridoMs, perguntas, 1);
+    }
+
+    /**
+     * @param escala 1 na vida real. No modo de simulacao (Ajustes), 60: uma hora
+     *               da regra passa em um minuto, para testar parado sem esperar.
+     */
+    public static Decisao avaliar(boolean pausado, long decorridoMs, int perguntas, int escala) {
+        long intervalo = (pausado ? INTERVALO_PAUSA_MS : INTERVALO_ATIVO_MS) / escalaValida(escala);
         long vencidas = Math.max(0, decorridoMs) / intervalo;
         if (vencidas <= perguntas) return new Decisao(Acao.NADA, perguntas);
         if (perguntas >= MAX_SEM_RESPOSTA) return new Decisao(Acao.ENCERRAR, perguntas);
@@ -62,10 +70,20 @@ public final class JornadaRegras {
      * Nunca antes do inicio nem depois de agora.
      */
     public static long fimPresumido(boolean pausado, long inicio, long ultimoGanho, long pausaInicio, long agora) {
+        return fimPresumido(pausado, inicio, ultimoGanho, pausaInicio, agora, 1);
+    }
+
+    public static long fimPresumido(boolean pausado, long inicio, long ultimoGanho, long pausaInicio,
+            long agora, int escala) {
         long fim;
         if (pausado && pausaInicio > 0) fim = pausaInicio;
         else if (ultimoGanho > inicio) fim = ultimoGanho;
-        else fim = inicio + FIM_SEM_GANHO_MS;
+        else fim = inicio + FIM_SEM_GANHO_MS / escalaValida(escala);
         return Math.max(inicio, Math.min(agora, fim));
+    }
+
+    /** So 1 (real) ou ate 60 (simulacao); qualquer outro valor vira 1. */
+    public static int escalaValida(int escala) {
+        return escala >= 1 && escala <= 60 ? escala : 1;
     }
 }

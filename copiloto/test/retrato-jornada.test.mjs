@@ -68,4 +68,14 @@ teste("assinatura muda com ganho e pausa, não com o relógio", () => {
   assert.notEqual(assinaturaDoRetrato(a), assinaturaDoRetrato(c));
 });
 
+teste("simulação muda a escala e a assinatura", () => {
+  const base = { jornada, registros: [], pausas: [], saldoDia: 0, agora: inicio + H };
+  const real = retratoDaJornada(base);
+  const simulado = retratoDaJornada({ ...base, escala: 60 });
+  assert.equal(real.escala, 1);
+  assert.equal(simulado.escala, 60);
+  assert.equal(retratoDaJornada({ ...base, escala: 999 }).escala, 1);
+  assert.notEqual(assinaturaDoRetrato(real), assinaturaDoRetrato(simulado));
+});
+
 console.log(`✓ ${passou} testes passaram`);

@@ -101,6 +101,9 @@ export const CONFIG_PADRAO = {
   // Atualização pelo próprio app: receber também as versões de teste. Ligado
   // enquanto a fusão com o Rota 500 está em teste; desligue para só estáveis.
   canalTeste: true,
+  // Teste parado da jornada esquecida: 1 minuto vale 1 hora nas perguntas e no
+  // encerramento por inatividade. Só para testar; desligado na vida real.
+  simularVigia: false,
 
   // Quanto do bruto guardar para imposto. Entra na RESERVA da aba Financeiro,
   // nunca no líquido: é dinheiro que ainda está na conta e não é dele.

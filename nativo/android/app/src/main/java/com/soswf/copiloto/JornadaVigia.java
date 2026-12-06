@@ -58,9 +58,9 @@ final class JornadaVigia {
             e.perguntas = 0;
             cancelar(contexto, ID_PERGUNTA);
         }
-        JornadaRegras.Decisao d = JornadaRegras.avaliar(pausado, agora - referencia, e.perguntas);
+        JornadaRegras.Decisao d = JornadaRegras.avaliar(pausado, agora - referencia, e.perguntas, e.escala);
         if (d.acao == JornadaRegras.Acao.ENCERRAR) {
-            e.encerrarEm = JornadaRegras.fimPresumido(pausado, e.inicio, e.ultimoGanho, e.pausaInicio, agora);
+            e.encerrarEm = JornadaRegras.fimPresumido(pausado, e.inicio, e.ultimoGanho, e.pausaInicio, agora, e.escala);
             e.encerrarJornadaId = e.jornadaId;
             e.aberta = false;
             e.salvar(contexto);
@@ -70,11 +70,11 @@ final class JornadaVigia {
         }
         if (d.acao == JornadaRegras.Acao.PERGUNTAR) {
             e.perguntas = d.pergunta;
-            perguntar(contexto, pausado, agora - referencia);
+            perguntar(contexto, pausado, (agora - referencia) * e.escala, e.escala > 1);
         }
         e.salvar(contexto);
         mostrar(contexto, e);
-        agendar(contexto);
+        agendar(contexto, e.escala > 1);
     }
 
     static void parar(Context contexto) {
@@ -84,11 +84,13 @@ final class JornadaVigia {
         if (alarmes != null) alarmes.cancel(transmissao(contexto, JornadaReceiver.ALARME, 1));
     }
 
-    static void agendar(Context contexto) {
+    static void agendar(Context contexto, boolean simulacao) {
         AlarmManager alarmes = (AlarmManager) contexto.getSystemService(Context.ALARM_SERVICE);
         if (alarmes == null) return;
         PendingIntent pi = transmissao(contexto, JornadaReceiver.ALARME, 1);
-        long quando = SystemClock.elapsedRealtime() + INTERVALO_ALARME_MS;
+        // Na simulacao a cada minuto (com a tela ligada o Android respeita; em
+        // modo soneca ele espaca, o que nao importa para um teste parado).
+        long quando = SystemClock.elapsedRealtime() + (simulacao ? 60_000L : INTERVALO_ALARME_MS);
         // Inexato e permitido em modo soneca: sem permissao de alarme exato.
         alarmes.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, quando, pi);
     }
@@ -101,8 +103,8 @@ final class JornadaVigia {
         boolean pausado = e.pausado();
         String saldo = "R$ " + reais(e.saldoDia) + " hoje";
         Notification.Builder b = construtor(contexto, CANAL_JORNADA)
-                .setContentTitle(pausado ? "Jornada pausada" + (e.pausaMotivo.isEmpty() ? "" : " · " + e.pausaMotivo)
-                        : "Em jornada")
+                .setContentTitle((pausado ? "Jornada pausada" + (e.pausaMotivo.isEmpty() ? "" : " · " + e.pausaMotivo)
+                        : "Em jornada") + (e.escala > 1 ? " · simulação 1 min = 1 h" : ""))
                 .setContentText(pausado ? "Ativo " + duracao(ativo) + " · " + saldo : saldo)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
@@ -119,20 +121,21 @@ final class JornadaVigia {
         notificar(contexto, ID_JORNADA, b.build());
     }
 
-    private static void perguntar(Context contexto, boolean pausado, long decorrido) {
+    private static void perguntar(Context contexto, boolean pausado, long decorrido, boolean simulacao) {
         criarCanais(contexto);
         long horas = Math.max(1, decorrido / 3_600_000L);
+        String marca = simulacao ? " (simulação)" : "";
         Notification.Builder b = construtor(contexto, CANAL_PERGUNTAS)
                 .setAutoCancel(true)
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setContentIntent(abrirApp(contexto, "", 30));
         if (pausado) {
-            b.setContentTitle("Ainda em pausa?")
+            b.setContentTitle("Ainda em pausa?" + marca)
                     .setContentText("Pausa aberta há " + horas + " h. Sem resposta, a jornada será encerrada.")
                     .addAction(acao(contexto, "Retomar", "retomar", 31))
                     .addAction(acao(contexto, "Encerrar", "encerrar", 32));
         } else {
-            b.setContentTitle("Ainda trabalhando?")
+            b.setContentTitle("Ainda trabalhando?" + marca)
                     .setContentText(horas + " h sem registrar ganho. Sem resposta, a jornada será encerrada.")
                     .addAction(new Notification.Action.Builder(null, "Sim",
                             transmissao(contexto, JornadaReceiver.SIM, 33)).build())
@@ -174,7 +177,7 @@ final class JornadaVigia {
                 .build();
         notificar(contexto, ID_AVISO, n);
         mostrar(contexto, e);
-        agendar(contexto);
+        agendar(contexto, e.escala > 1);
     }
 
     static void criarCanais(Context contexto) {

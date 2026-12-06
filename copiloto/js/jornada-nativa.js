@@ -9,6 +9,7 @@
 
 import * as store from "./store.js";
 import { nativo } from "./plataforma.js";
+import { cfg } from "./config.js";
 import { retratoDaJornada, assinaturaDoRetrato } from "./retrato-jornada.js";
 import { mostrarToast, vibrar } from "./feedback.js";
 import { abrirRegistro } from "./tela-registro.js";
@@ -46,6 +47,7 @@ async function sincronizar(forcar = false) {
     registros: estado.registros,
     pausas: estado.pausas,
     saldoDia: store.saldoDoDia(),
+    escala: cfg("simularVigia") ? 60 : 1,
   });
   const assinatura = assinaturaDoRetrato(retrato);
   const agora = Date.now();

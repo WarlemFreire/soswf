@@ -26,6 +26,8 @@ final class JornadaEstado {
     long ativoMs;
     long momento;
     double saldoDia;
+    /** 1 na vida real; 60 no modo de simulacao (1 min = 1 h). */
+    int escala = 1;
 
     // Contagem das perguntas sem resposta.
     long referenciaContagem;
@@ -59,6 +61,7 @@ final class JornadaEstado {
         e.ativoMs = p.getLong("ativoMs", 0);
         e.momento = p.getLong("momento", 0);
         e.saldoDia = Double.longBitsToDouble(p.getLong("saldoDia", 0));
+        e.escala = JornadaRegras.escalaValida(p.getInt("escala", 1));
         e.referenciaContagem = p.getLong("referenciaContagem", 0);
         e.pausadoNaContagem = p.getBoolean("pausadoNaContagem", false);
         e.perguntas = p.getInt("perguntas", 0);
@@ -82,6 +85,7 @@ final class JornadaEstado {
                 .putLong("ativoMs", ativoMs)
                 .putLong("momento", momento)
                 .putLong("saldoDia", Double.doubleToRawLongBits(saldoDia))
+                .putInt("escala", escala)
                 .putLong("referenciaContagem", referenciaContagem)
                 .putBoolean("pausadoNaContagem", pausadoNaContagem)
                 .putInt("perguntas", perguntas)

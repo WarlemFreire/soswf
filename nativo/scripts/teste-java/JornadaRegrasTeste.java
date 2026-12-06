@@ -33,6 +33,13 @@ public class JornadaRegrasTeste {
         checar(JornadaRegras.fimPresumido(true, 1000, 5000, 7000, 99 * h) == 7000, "pausa esquecida, inicio da pausa");
         checar(JornadaRegras.fimPresumido(false, 1000, 0, 0, 5000) == 5000, "nunca depois de agora");
 
+        long min = 60_000L;
+        checar(JornadaRegras.avaliar(false, min, 0, 60).acao == Acao.PERGUNTAR, "simulacao: 1 min vale 1 h");
+        checar(JornadaRegras.avaliar(false, 4 * min, 3, 60).acao == Acao.ENCERRAR, "simulacao: encerra em 4 min");
+        checar(JornadaRegras.avaliar(true, 2 * min, 0, 60).acao == Acao.PERGUNTAR, "simulacao: pausa em 2 min");
+        checar(JornadaRegras.avaliar(false, min, 0, 999).acao == Acao.NADA, "escala invalida vira vida real");
+        checar(JornadaRegras.fimPresumido(false, 1000, 0, 0, 99 * h, 60) == 1000 + min, "simulacao: sem ganho, inicio + 1 min");
+
         if (falhas > 0) { System.out.println(falhas + " de " + total + " falharam"); System.exit(1); }
         System.out.println("ok: " + total + " testes Java passaram");
     }

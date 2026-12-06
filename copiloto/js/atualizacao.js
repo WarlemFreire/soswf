@@ -31,11 +31,15 @@ export function secaoAtualizacao({ secao, interruptor }) {
     instalada.textContent = `Versão instalada: ${v.versao} · build ${v.build} · ${v.sabor === "completo" ? "Copiloto+" : "Copiloto"}`;
   }).catch(() => {});
 
-  return secao("Atualização do app", [
+  return secao("Atualização e testes", [
     instalada,
     el("p", { class: "folha__ajuda" },
       "Atualizar por cima mantém todo o seu histórico. Mesmo assim, exporte um backup de vez em quando."),
     interruptor("Receber versões de teste", "canalTeste"),
+    interruptor("Simular jornada esquecida (1 min = 1 h)", "simularVigia"),
+    el("p", { class: "folha__ajuda" },
+      "Para testar parado: abra uma jornada e espere. Em 1 min vem \"Ainda trabalhando?\"; " +
+      "sem resposta, a jornada fecha em ~4 min. Desligue depois do teste."),
     el("div", { class: "config__botoes" },
       el("button", { type: "button", class: "botao botao--secundario", onClick: buscar }, "Buscar atualizações")),
   ]);

@@ -12,7 +12,7 @@ function registroComGanho(r) {
   return Object.keys(r.saldos || {}).length > 0 || (r.avulso && r.avulso.valor > 0);
 }
 
-export function retratoDaJornada({ jornada, registros, pausas, saldoDia, agora = Date.now() }) {
+export function retratoDaJornada({ jornada, registros, pausas, saldoDia, escala = 1, agora = Date.now() }) {
   if (!jornada || jornada.horaFim) return { aberta: false };
   const daJornada = M.registrosValidos(registros || []).filter((r) => r.jornadaId === jornada.id);
   const comGanho = daJornada.filter(registroComGanho);
@@ -30,11 +30,13 @@ export function retratoDaJornada({ jornada, registros, pausas, saldoDia, agora =
     pausaMotivo: aberta ? (motivo?.nome || aberta.motivo || "") : "",
     ativoMs: M.msAtivo(jornada, pausasDaJornada, agora),
     saldoDia: Number(saldoDia) || 0,
+    // 1 na vida real; 60 no modo de simulação (1 min = 1 h), para testar parado.
+    escala: escala === 60 ? 60 : 1,
   };
 }
 
 /** Assinatura sem o tempo: só reenviar ao nativo quando algo mudou de fato. */
 export function assinaturaDoRetrato(r) {
   if (!r.aberta) return "fechada";
-  return [r.jornadaId, r.ultimoGanho, r.ultimaRetomada, r.pausaInicio, r.pausaMotivo, r.saldoDia].join("|");
+  return [r.jornadaId, r.ultimoGanho, r.ultimaRetomada, r.pausaInicio, r.pausaMotivo, r.saldoDia, r.escala].join("|");
 }

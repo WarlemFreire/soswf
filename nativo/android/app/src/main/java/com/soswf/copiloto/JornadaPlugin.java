@@ -75,6 +75,13 @@ public class JornadaPlugin extends Plugin {
         e.ativoMs = numero(d, "ativoMs");
         e.momento = System.currentTimeMillis();
         e.saldoDia = d.optDouble("saldoDia", 0);
+        int escala = JornadaRegras.escalaValida(d.optInt("escala", 1));
+        if (escala != e.escala) {
+            // Ligar ou desligar a simulacao recomeca a contagem.
+            e.perguntas = 0;
+            e.referenciaContagem = 0;
+        }
+        e.escala = escala;
         e.salvar(getContext());
         JornadaVigia.verificar(getContext());
         chamada.resolve();
