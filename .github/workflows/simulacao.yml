@@ -1,0 +1,74 @@
+# Simulacao ponta a ponta da jornada esquecida num Android de verdade (emulador
+# com aceleracao KVM do runner do GitHub). Instala o APK de debug, abre uma
+# jornada pelo depurador do WebView, liga o modo de simulacao (1 min = 1 h) e
+# confere nas notificacoes do proprio Android: jornada aberta, aviso depois de
+# atualizar, "Ainda trabalhando?", encerramento por inatividade e o fechamento
+# no horario do ultimo ganho ao reabrir. Ver nativo/scripts/simulacao/cenario.sh.
+#
+# Leva ~15 min, entao so roda sob pedido: [simular] na mensagem do commit numa
+# branch claude/**, ou Actions -> Simulacao -> Run workflow.
+name: Simulacao
+
+on:
+  push:
+    branches: ["claude/**"]
+  workflow_dispatch:
+
+jobs:
+  simular:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[simular]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: nativo/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Instalar o Capacitor e montar o projeto Android
+        run: npm ci && npm run sync
+        working-directory: nativo
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Compilar o APK de debug (WebView depuravel)
+        run: ./gradlew --no-daemon assembleLimpoDebug -PcopilotoVersionCode=1 -PcopilotoVersionName=simulacao
+        working-directory: nativo/android
+
+      - name: Liberar KVM para o emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Rodar a simulacao no emulador (Android 14)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash nativo/scripts/simulacao/cenario.sh nativo/android/app/build/outputs/apk/limpo/debug/app-limpo-debug.apk saida-simulacao
+
+      - name: Resumo
+        if: always()
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat saida-simulacao/relatorio.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "sem relatorio" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulacao-${{ github.run_number }}
+          path: saida-simulacao
+          retention-days: 30
