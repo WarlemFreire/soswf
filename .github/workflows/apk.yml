@@ -8,6 +8,14 @@
 # propria -- veja nativo/README.md.
 name: APK
 
+# Publicacao (vinda do Rota 500):
+# - main: versao estavel numa Release, so quando o versionName muda.
+# - branch claude/** com [publicar-teste] na mensagem do commit: versao de teste
+#   (pre-release), que o botao "Buscar atualizacoes" oferece com o canal de teste.
+# - o resto: so artefato.
+# Os APKs publicados saem assinados com a chave fixa (Secret
+# COPILOTO_KEYSTORE_PASSWORD), entao atualizam por cima sem apagar os dados.
+
 on:
   push:
     branches: [main, "claude/**"]
@@ -16,6 +24,13 @@ on:
       - "nativo/**"
       - ".github/workflows/apk.yml"
   workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   apk:
@@ -48,23 +63,49 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      # Dois sabores: "limpo" sem leitura de tela nem sobreposicao (nao briga com
-      # aplicativo de banco) e "completo" com o semaforo.
-      - name: Compilar os dois APKs de debug
-        run: ./gradlew --no-daemon assembleLimpoDebug assembleCompletoDebug
+      - name: Definir versao e canal
+        id: versao
+        run: |
+          base=$(grep -oP 'def versaoBase = "\K[^"]+' app/build.gradle)
+          codigo=${{ github.run_number }}
+          mensagem=$(git log -1 --pretty=%B)
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
+            nome="$base"; canal=estavel
+          elif printf '%s' "$mensagem" | grep -qF '[publicar-teste]'; then
+            nome="$base-teste.$codigo"; canal=teste
+          else
+            nome="$base-dev.$codigo"; canal=nenhum
+          fi
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+          echo "nome=$nome" >> "$GITHUB_OUTPUT"
+          echo "canal=$canal" >> "$GITHUB_OUTPUT"
+          echo "Versao $nome (build $codigo), canal $canal" >> "$GITHUB_STEP_SUMMARY"
         working-directory: nativo/android
 
-      - name: Renomear com a data e o commit
+      # Dois sabores: "limpo" sem leitura de tela nem sobreposicao (nao briga com
+      # aplicativo de banco) e "completo" com o semaforo. Com o Secret, release
+      # assinado com a chave fixa; sem ele, debug (so artefato, nao publica).
+      - name: Compilar os dois APKs
         id: apk
+        env:
+          COPILOTO_KEYSTORE_PASSWORD: ${{ secrets.COPILOTO_KEYSTORE_PASSWORD }}
         run: |
-          data=$(date +%Y%m%d)
-          curto=${GITHUB_SHA::7}
+          if [ -n "$COPILOTO_KEYSTORE_PASSWORD" ]; then
+            tipo=Release; pasta=release; sufixo=release; assinado=true
+          else
+            tipo=Debug; pasta=debug; sufixo=debug; assinado=false
+            echo "Sem o Secret COPILOTO_KEYSTORE_PASSWORD: APKs de debug, nao publicados." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          ./gradlew --no-daemon "assembleLimpo$tipo" "assembleCompleto$tipo" \
+            -PcopilotoVersionCode=${{ steps.versao.outputs.codigo }} \
+            -PcopilotoVersionName=${{ steps.versao.outputs.nome }}
+          nome=${{ steps.versao.outputs.nome }}
+          codigo=${{ steps.versao.outputs.codigo }}
           mkdir -p saida
-          mv app/build/outputs/apk/limpo/debug/app-limpo-debug.apk \
-             "saida/copiloto-LIMPO-$data-$curto.apk"
-          mv app/build/outputs/apk/completo/debug/app-completo-debug.apk \
-             "saida/copiloto-COMPLETO-$data-$curto.apk"
-          echo "nome=copiloto-$data-$curto" >> "$GITHUB_OUTPUT"
+          mv "app/build/outputs/apk/limpo/$pasta/app-limpo-$sufixo.apk" "saida/copiloto-limpo-$nome-b$codigo.apk"
+          mv "app/build/outputs/apk/completo/$pasta/app-completo-$sufixo.apk" "saida/copiloto-completo-$nome-b$codigo.apk"
+          echo "nome=copiloto-$nome-b$codigo" >> "$GITHUB_OUTPUT"
+          echo "assinado=$assinado" >> "$GITHUB_OUTPUT"
           ls -lh saida
         working-directory: nativo/android
 
@@ -74,3 +115,34 @@ jobs:
           path: nativo/android/saida
           if-no-files-found: error
           retention-days: 90
+
+      - name: Publicar versao
+        if: steps.versao.outputs.canal != 'nenhum'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOME: ${{ steps.versao.outputs.nome }}
+          CANAL: ${{ steps.versao.outputs.canal }}
+          ASSINADO: ${{ steps.apk.outputs.assinado }}
+        run: |
+          if [ "$ASSINADO" != "true" ]; then
+            echo "::warning::Versao $NOME nao publicada: cadastre o Secret COPILOTO_KEYSTORE_PASSWORD."
+            exit 0
+          fi
+          tag="copiloto-v$NOME"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag ja existe; nada a publicar." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$CANAL" = "teste" ]; then
+            gh release create "$tag" saida/*.apk --target "$GITHUB_SHA" --prerelease \
+              --title "Copiloto $NOME" --notes "Versao de teste do Copiloto. Instale pelo botao Buscar atualizacoes (Ajustes)."
+            # Mantem so as 5 versoes de teste mais recentes do Copiloto.
+            gh release list --limit 100 --json tagName,isPrerelease,createdAt \
+              --jq '[.[] | select(.isPrerelease and (.tagName | startswith("copiloto-v")))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+              while read -r antiga; do gh release delete "$antiga" --yes --cleanup-tag; done
+          else
+            gh release create "$tag" saida/*.apk --target "$GITHUB_SHA" \
+              --title "Copiloto $NOME" --notes "Versao estavel do Copiloto."
+          fi
+          echo "Publicada: $tag" >> "$GITHUB_STEP_SUMMARY"
+        working-directory: nativo/android

@@ -8,6 +8,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 javac -nowarn -d "$tmp" \
   "$raiz/android/app/src/main/java/com/soswf/copiloto/JornadaRegras.java" \
+  "$raiz/android/app/src/main/java/com/soswf/copiloto/AtualizacaoEscolha.java" \
   "$raiz"/scripts/teste-java/*.java
 for teste in "$raiz"/scripts/teste-java/*.java; do
   java -cp "$tmp" "$(basename "$teste" .java)"

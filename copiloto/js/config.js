@@ -98,6 +98,9 @@ export const CONFIG_PADRAO = {
   // só o usuário concede na tela do Android, e ligar sozinho um recurso que lê
   // a tela de outro aplicativo seria errado, mesmo sendo o aparelho dele.
   semaforoLigado: false,
+  // Atualização pelo próprio app: receber também as versões de teste. Ligado
+  // enquanto a fusão com o Rota 500 está em teste; desligue para só estáveis.
+  canalTeste: true,
 
   // Quanto do bruto guardar para imposto. Entra na RESERVA da aba Financeiro,
   // nunca no líquido: é dinheiro que ainda está na conta e não é dele.

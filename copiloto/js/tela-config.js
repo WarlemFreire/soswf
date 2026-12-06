@@ -25,6 +25,7 @@ import * as Mod from "./modelo.js";
 import * as treino from "./treino.js";
 import { abrirConfigDaIA, abrirPergunta } from "./tela-ia.js";
 import { abrirEditorDeZonas, abrirDetalheDeZona } from "./tela-zonas.js";
+import { secaoAtualizacao } from "./atualizacao.js";
 
 export function montarConfig(raiz) {
   limpar(raiz);
@@ -116,7 +117,9 @@ export function montarConfig(raiz) {
       numero("Avisar pausa longa após", "alertaPausaMin", { passo: 5, sufixo: "min" }),
     ]),
 
-    secaoDados()
+    secaoDados(),
+
+    secaoAtualizacao({ secao, interruptor }) || ""
   );
 }
 

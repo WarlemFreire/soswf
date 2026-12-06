@@ -61,4 +61,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Depois de reiniciar o celular, avisa que a jornada continua aberta. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- "Buscar atualizacoes" instala o APK novo por cima, mantendo os dados.
+         O motorista libera uma vez em "instalar apps desconhecidos". -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 </manifest>

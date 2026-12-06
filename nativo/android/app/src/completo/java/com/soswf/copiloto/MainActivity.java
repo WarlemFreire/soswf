@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
         // registrado antes do bridge subir.
         registerPlugin(SemaforoPlugin.class);
         registerPlugin(JornadaPlugin.class);
+        registerPlugin(AtualizacaoPlugin.class);
         super.onCreate(estado);
     }
 }

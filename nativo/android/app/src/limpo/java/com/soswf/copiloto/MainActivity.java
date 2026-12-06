@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle estado) {
         // Plugins que moram no proprio app precisam ser registrados antes do bridge subir.
         registerPlugin(JornadaPlugin.class);
+        registerPlugin(AtualizacaoPlugin.class);
         super.onCreate(estado);
     }
 }

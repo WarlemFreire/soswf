@@ -8,20 +8,67 @@ Capacitor 7. O app vai inteiro dentro do APK, entao funciona offline por
 construcao — nao aponta para `soswf.com` nem para nenhum servidor.
 
 
-## Pegar o APK
+## Pegar o APK e atualizar
 
-Nao e preciso compilar nada na mao. O GitHub compila a cada push:
+**Pelo proprio app (depois da primeira instalacao):** Ajustes -> Atualizacao do
+app -> **Buscar atualizacoes**. Ele baixa o APK do mesmo sabor (Copiloto ou
+Copiloto+) e abre o instalador do Android. **Atualizar por cima mantem todo o
+historico** (o IndexedDB). Com "Receber versoes de teste" ligado, oferece tambem
+as versoes de teste.
 
-1. Aba **Actions** do repositorio -> workflow **APK**
-2. Abra a execucao mais recente (a de cima)
-3. Baixe o arquivo em **Artifacts** — `copiloto-AAAAMMDD-<commit>.apk`
-4. No celular: instalar, liberando "instalar de fontes desconhecidas"
+**Pelo GitHub:** aba **Releases** do repositorio (tags `copiloto-v...`), ou aba
+**Actions** -> workflow **APK** -> a execucao -> **Artifacts**.
 
-Para compilar sem esperar um push: Actions -> APK -> **Run workflow**.
+Como as versoes sao publicadas:
 
-O APK e de **debug**. Isso nao quer dizer versao pior: e o mesmo app, apenas
-assinado com a chave de debug padrao do Android, que e o que permite instalar
-direto sem loja. Para publicar na Play Store depois, ver "Release" no fim.
+| Onde | Versao | Publicacao |
+|---|---|---|
+| `main` | `2.0.0` | Release estavel, so quando `versaoBase` muda |
+| branch `claude/**` com `[publicar-teste]` no commit | `2.0.0-teste.N` | Release de teste; ficam as 5 mais recentes |
+| o resto | `2.0.0-dev.N` | so artefato |
+
+O versionCode e o numero da execucao do build (`N`), sempre crescente: qualquer
+versao mais nova instala por cima da anterior.
+
+### Chave fixa (por que atualizar nao apaga mais os dados)
+
+O Android so instala uma atualizacao por cima se ela vier assinada com a mesma
+chave. Antes, cada APK do CI saia assinado com uma chave de debug gerada na hora,
+diferente a cada build -- e atualizar exigia desinstalar, o que apaga o
+historico. Agora os APKs publicados usam `android/assinatura/copiloto.p12`.
+
+A chave fica no repositorio de proposito, protegida por uma senha aleatoria de
+40 caracteres que **nao** esta aqui: ela mora so no Secret
+`COPILOTO_KEYSTORE_PASSWORD` (Settings -> Secrets and variables -> Actions).
+Sem o Secret o build continua, mas sai em debug e nao publica nada. Guarde a
+senha fora do GitHub: sem ela nao ha como publicar uma versao que instale por
+cima.
+
+**Uma unica reinstalacao.** A primeira versao com a chave fixa nao instala por
+cima de um APK antigo (chave de debug). Uma vez so: Ajustes -> exportar backup,
+desinstalar, instalar a nova, Ajustes -> importar backup. Dali em diante,
+"Buscar atualizacoes".
+
+
+## Notificacao da jornada e jornada esquecida
+
+Vindo do Rota 500 (`src/main/java/.../Jornada*.java`):
+
+- Enquanto a jornada esta aberta, uma notificacao fica na barra com o tempo
+  ativo correndo e o saldo do dia, e os botoes Pausar/Retomar e Encerrar.
+  Arrastada para fora, volta.
+- Um alarme do Android (~5 min, funciona com o app fechado) pergunta "Ainda
+  trabalhando?" apos 1 h ativa sem ganho, ou "Ainda em pausa?" apos 2 h de pausa.
+  Vibra, sem som.
+- Tres perguntas sem resposta: a jornada e dada como esquecida. O nativo nao
+  alcanca o IndexedDB, entao so guarda o horario presumido (ultimo ganho, ou
+  inicio da pausa); o app fecha a jornada nesse horario quando abrir, com
+  desfazer.
+- Depois de reiniciar o celular ou atualizar o app: aviso de que a jornada
+  continua aberta e o GPS parou.
+
+As regras sao puras (`JornadaRegras.java`) e testadas sem Android:
+`sh scripts/testar-java.sh` (o `copiloto/test/check.sh` ja roda).
 
 
 ## Trazer os dados do PWA para o app
@@ -82,10 +129,9 @@ proposito: nao exige permissao de armazenamento.
 e de uma mao, e o tema de abertura usa o mesmo `#0b0f14` do app para nao dar
 clarao branco entre o toque no icone e a primeira tela.
 
-**Permissoes: so `VIBRATE`** (confirmar registro sem olhar) e `INTERNET`, que o
-WebView do Capacitor exige para servir os proprios arquivos. Nenhuma permissao
-de localizacao ainda — elas entram junto com o plugin de GPS, nao antes, para
-o app nao pedir acesso que nao usa.
+**Permissoes:** `VIBRATE`, `INTERNET` (o WebView exige; rede so no assistente opcional e
+no botao de atualizacao), `POST_NOTIFICATIONS` e `RECEIVE_BOOT_COMPLETED` (jornada),
+`REQUEST_INSTALL_PACKAGES` (atualizar pelo app), mais as de localizacao do GPS.
 
 **Icone: o mesmo desenho do PWA.** `gerar-icones-android.py` reaproveita
 `copiloto/icons/gerar-icones.py`, entao os dois nunca saem de sincronia.
@@ -109,21 +155,8 @@ Cada um destes e um passo separado:
 Ver `../copiloto/FUNCIONALIDADES.txt`, secao 14.1.
 
 
-## Release (Play Store), quando chegar a hora
+## Play Store, quando chegar a hora
 
-Precisa de uma chave de assinatura, que **nao pode ficar no repositorio**:
-
-1. Gerar o keystore uma vez e guardar em lugar seguro (perde a chave, perde a
-   capacidade de atualizar o app publicado):
-
-       keytool -genkey -v -keystore copiloto.jks -keyalg RSA \
-         -keysize 2048 -validity 10000 -alias copiloto
-
-2. Em Settings -> Secrets and variables -> Actions do repositorio, criar
-   `ANDROID_KEYSTORE_BASE64` (`base64 -w0 copiloto.jks`),
-   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
-
-3. Acrescentar ao workflow um job que recria o keystore a partir do secret e
-   roda `./gradlew bundleRelease`.
-
-Enquanto isso nao existir, o APK de debug instala e roda igual.
+A chave fixa ja existe (acima). Para a loja falta gerar um AAB
+(`./gradlew bundleCompletoRelease`) e decidir se a chave da loja sera esta ou a
+gerenciada pelo Google Play.
