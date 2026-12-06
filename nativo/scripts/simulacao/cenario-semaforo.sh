@@ -1,7 +1,7 @@
 #!/bin/bash
 # Simulacao do semaforo de ofertas num Android de verdade (emulador).
 #
-# Um app de mentira (uber-falso, pacote com.ubercab.simulador) mostra cartoes de
+# Um app de mentira (uber-falso, pacote com.ubercab.driver, o mesmo do Uber Driver) mostra cartoes de
 # oferta com textos reais. O SemaforoService do Copiloto+ le o cartao pela
 # acessibilidade, julga contra os cortes e desenha o selo por cima. Conferimos o
 # veredito que o servico mandou ao app e tiramos print de cada selo.
@@ -28,7 +28,7 @@ abrir_app() {
 }
 js() { node "$AQUI/webview.mjs" 9222 "$1"; }
 oferta() { # nome-do-print, linhas separadas por |
-  adb shell am start -n com.ubercab.simulador/.Oferta --es linhas "'$2'" > /dev/null
+  adb shell am start -n com.ubercab.driver/com.ubercab.simulador.Oferta --es linhas "'$2'" > /dev/null
   sleep 3
   captura "$1"
   sleep 1

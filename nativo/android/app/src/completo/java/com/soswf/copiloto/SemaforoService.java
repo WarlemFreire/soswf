@@ -38,7 +38,8 @@ public class SemaforoService extends AccessibilityService {
      */
     private static final String[] APPS_DE_CORRIDA = {
         "com.ubercab",   // Uber e Uber Driver
-        "com.taxis99",   // 99
+        "com.app99",     // 99 Motorista (com.app99.driver)
+        "com.taxis99",   // 99 passageiro (versoes antigas misturavam os dois)
         "sinet.startup", // inDrive
         "com.einnovation",
     };

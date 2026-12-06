@@ -3,7 +3,9 @@ android {
     namespace "com.ubercab.simulador"
     compileSdk 35
     defaultConfig {
-        applicationId "com.ubercab.simulador"
+        // O mesmo pacote do Uber Driver: o servico so recebe eventos dos pacotes
+        // listados em semaforo_acessibilidade.xml. So existe no emulador.
+        applicationId "com.ubercab.driver"
         minSdk 23
         targetSdk 35
         versionCode 1
