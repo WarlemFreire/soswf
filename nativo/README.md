@@ -71,6 +71,23 @@ As regras sao puras (`JornadaRegras.java`) e testadas sem Android:
 `sh scripts/testar-java.sh` (o `copiloto/test/check.sh` ja roda).
 
 
+## Simulacao num Android de verdade
+
+`.github/workflows/simulacao.yml` sobe um emulador Android 14 no GitHub e roda
+`scripts/simulacao/rodar-tudo.sh` (~15 min). So roda com `[simular]` na mensagem
+do commit numa branch `claude/**`, ou em Actions -> Simulacao -> Run workflow.
+
+- **Jornada esquecida** (modo 1 min = 1 h): abre jornada pelo depurador do
+  WebView, confere nas notificacoes do proprio Android a jornada aberta, o aviso
+  depois de atualizar, "Ainda trabalhando?" com o app fechado, o encerramento
+  por inatividade e, ao reabrir, o fechamento no horario do ultimo ganho.
+- **Semaforo**: um app de mentira (`scripts/simulacao/uber-falso`, pacote do
+  Uber Driver) mostra cartoes de oferta com texto real; confere o veredito de
+  cada um e guarda o print do selo.
+
+Relatorio no resumo da execucao; prints em Artifacts.
+
+
 ## Trazer os dados do PWA para o app
 
 O APK e uma origem diferente do site, entao ele **comeca vazio** — o historico
