@@ -21,7 +21,7 @@ log() { echo "$*" | tee -a "$REL"; }
 captura() { adb exec-out screencap -p > "$SAIDA/$1.png" 2>/dev/null || true; }
 abrir_app() {
   adb shell am start -W -n "$PACOTE/.MainActivity" > /dev/null
-  sleep 6
+  sleep 10
   local pid; pid=$(adb shell pidof "$PACOTE" | tr -d '\r')
   adb forward --remove-all > /dev/null 2>&1
   adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid" > /dev/null

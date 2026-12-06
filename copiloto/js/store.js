@@ -64,7 +64,18 @@ export function jornadaAtiva() {
  * função é dizer quanto o motorista já ganhou, mostrar zero por engano, mesmo
  * que por um instante, é o bastante para ele parar de confiar no número.
  */
+/**
+ * Muda toda vez que a jornada em memória muda por ação do motorista (abrir,
+ * fechar). A carga do banco leva várias leituras; se ele abrir uma jornada
+ * enquanto ela corre -- celular lento, toque logo depois de abrir o app --, a
+ * carga terminava gravando por cima o retrato de ANTES ("nenhuma jornada") e a
+ * jornada recém-aberta sumia da tela, embora estivesse no banco. Com o contador,
+ * a carga atrasada percebe que ficou velha e não sobrescreve nada.
+ */
+let versaoDaJornada = 0;
+
 export async function carregarJornadaAberta() {
+  const versao = versaoDaJornada;
   const jornadas = await db.porIndice("jornadas", "status", "aberta");
   const aberta = jornadas.sort((a, b) => b.horaInicio - a.horaInicio)[0] || null;
 
@@ -82,6 +93,12 @@ export async function carregarJornadaAberta() {
     : { registros: [], pausas: [], corridas: [], custos: [] };
 
   const dia = await lerDia(aberta ? aberta.data : M.chaveData(Date.now()));
+
+  // A jornada mudou enquanto líamos: o que temos aqui é velho.
+  if (versao !== versaoDaJornada) {
+    notificar();
+    return jornadaAtiva();
+  }
 
   // Troca única: daqui em diante nenhuma pintura vê estado pela metade.
   Object.assign(estado, { jornada: aberta }, carga, dia);
@@ -220,6 +237,7 @@ export async function abrirJornada({ odometroInicio, metas, saldoInicial }) {
     kmGps: 0,
   };
   await db.put("jornadas", jornada);
+  versaoDaJornada++;
   estado.jornada = jornada;
   estado.registros = [];
   estado.pausas = [];
@@ -387,6 +405,7 @@ export async function fecharJornada({ odometroFim, observacoes, horaFim } = {}) 
     status: "fechada",
   };
   await db.put("jornadas", fechada);
+  versaoDaJornada++;
   estado.jornada = fechada;
   // Fechou jornada, os trechos dela entram na conta das faixas.
   await carregarFaixas();
@@ -505,6 +524,7 @@ export async function reabrirJornada(id) {
   if (!jornada) return null;
   const reaberta = { ...jornada, horaFim: null, odometroFim: null, status: "aberta" };
   await db.put("jornadas", reaberta);
+  versaoDaJornada++;
   await carregarJornadaAberta();
   return reaberta;
 }

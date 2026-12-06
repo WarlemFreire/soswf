@@ -34,7 +34,7 @@ confere() { # nome, padrao, segundos
 }
 abrir_app() {
   adb shell am start -W -n "$PACOTE/.MainActivity" > /dev/null
-  sleep 6
+  sleep 10
   local pid; pid=$(adb shell pidof "$PACOTE" | tr -d '\r')
   adb forward --remove-all > /dev/null 2>&1
   adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid" > /dev/null
@@ -50,6 +50,7 @@ captura 0-app-aberto
 # Sem GPS no emulador: desliga o que pediria localizacao. Liga a simulacao.
 js '(async () => {
   const c = await import("/js/config.js"); const s = await import("/js/store.js");
+  await s.carregarJornadaAberta();
   await c.salvarConfig("rastrearKm", false); await c.salvarConfig("marcarPosicao", false);
   await c.salvarConfig("simularVigia", true);
   await s.abrirJornada({ odometroInicio: 120000, metas: null, saldoInicial: {} });
