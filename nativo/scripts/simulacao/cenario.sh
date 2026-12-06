@@ -21,6 +21,12 @@ falhas=0
 
 log() { echo "$*" | tee -a "$REL"; }
 captura() { adb exec-out screencap -p > "$SAIDA/$1.png" 2>/dev/null || true; }
+# Print com a cortina de notificacoes aberta: mostra a notificacao inteira.
+captura_cortina() {
+  adb shell cmd statusbar expand-notifications > /dev/null 2>&1; sleep 2
+  captura "$1"
+  adb shell cmd statusbar collapse > /dev/null 2>&1; sleep 1
+}
 notificacoes() { adb shell dumpsys notification --noredact 2>/dev/null | grep -E "android\.(title|text)=" | grep -iv "android.text=null" ; }
 confere() { # nome, padrao, segundos
   local nome="$1" padrao="$2" limite="$3" t=0
@@ -61,15 +67,15 @@ js '(async () => {
 })()' | tee -a "$REL"
 GANHO_EM=$(js '(async () => { const s = await import("/js/store.js"); return s.snapshot().registros.at(-1).timestamp; })()')
 log "ultimo ganho em $GANHO_EM"
-confere "1. notificacao da jornada aberta" "Em jornada" 30 && captura 1-notificacao-jornada
+confere "1. notificacao da jornada aberta" "Em jornada" 30 && captura_cortina 1-notificacao-jornada
 
 adb install -r "$APK" > /dev/null
-confere "2. aviso depois de atualizar o app" "Copiloto atualizado" 30 && captura 2-aviso-atualizado
+confere "2. aviso depois de atualizar o app" "Copiloto atualizado" 30 && captura_cortina 2-aviso-atualizado
 
 adb shell input keyevent KEYCODE_HOME
 adb shell svc power stayon true
-confere "3. pergunta Ainda trabalhando (app fechado)" "Ainda trabalhando" 180 && captura 3-pergunta
-confere "4. encerrada por inatividade (sem resposta)" "Jornada encerrada por inatividade" 480 && captura 4-encerrada
+confere "3. pergunta Ainda trabalhando (app fechado)" "Ainda trabalhando" 180 && captura_cortina 3-pergunta
+confere "4. encerrada por inatividade (sem resposta)" "Jornada encerrada por inatividade" 480 && captura_cortina 4-encerrada
 
 abrir_app
 sleep 4
