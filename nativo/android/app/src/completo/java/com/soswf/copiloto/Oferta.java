@@ -34,7 +34,11 @@ public final class Oferta {
 
     /** 12 min · 1 h 05 min */
     private static final Pattern MINUTOS =
-            Pattern.compile("(\\d+)\\s*min\\b", Pattern.CASE_INSENSITIVE);
+            // "min", "minuto" e "minutos". A Uber escreve os dois jeitos no mesmo
+            // cartao ("5 min (1.1 km)" e "10 minutos (3.4 km)"); com so "min\\b",
+            // o "10 minutos" sumia, a corrida parecia ter 5 min e uma oferta de
+            // R$ 29/h virava OTIMA a R$ 88/h.
+            Pattern.compile("(\\d+)\\s*min(?:uto)?s?\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern HORAS =
             Pattern.compile("(\\d+)\\s*h(?:ora)?s?\\b", Pattern.CASE_INSENSITIVE);
 

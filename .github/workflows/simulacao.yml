@@ -3,7 +3,9 @@
 # jornada pelo depurador do WebView, liga o modo de simulacao (1 min = 1 h) e
 # confere nas notificacoes do proprio Android: jornada aberta, aviso depois de
 # atualizar, "Ainda trabalhando?", encerramento por inatividade e o fechamento
-# no horario do ultimo ganho ao reabrir. Ver nativo/scripts/simulacao/cenario.sh.
+# no horario do ultimo ganho ao reabrir. Depois, o semaforo de ofertas: um app
+# de mentira imita o cartao da Uber e conferimos o veredito e o selo de cada
+# oferta. Ver nativo/scripts/simulacao/.
 #
 # Leva ~15 min, entao so roda sob pedido: [simular] na mensagem do commit numa
 # branch claude/**, ou Actions -> Simulacao -> Run workflow.
@@ -39,8 +41,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Compilar o APK de debug (WebView depuravel)
-        run: ./gradlew --no-daemon assembleLimpoDebug -PcopilotoVersionCode=1 -PcopilotoVersionName=simulacao
+      - name: Compilar os APKs de debug (WebView depuravel) e o Uber de mentira
+        run: |
+          ./gradlew --no-daemon assembleLimpoDebug assembleCompletoDebug -PcopilotoVersionCode=1 -PcopilotoVersionName=simulacao
+          ./gradlew --no-daemon -p ../scripts/simulacao/uber-falso assembleDebug
         working-directory: nativo/android
 
       - name: Liberar KVM para o emulador
@@ -57,7 +61,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash nativo/scripts/simulacao/cenario.sh nativo/android/app/build/outputs/apk/limpo/debug/app-limpo-debug.apk saida-simulacao
+          script: bash nativo/scripts/simulacao/rodar-tudo.sh
 
       - name: Resumo
         if: always()

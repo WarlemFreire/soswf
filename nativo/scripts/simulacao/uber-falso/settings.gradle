@@ -1,0 +1,11 @@
+// App de teste: so existe para a simulacao do semaforo no emulador. Imita o
+// cartao de oferta da Uber com textos reais, num pacote com.ubercab.* -- o que o
+// SemaforoService do Copiloto vigia. Nunca vai para o celular do motorista.
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositories { google(); mavenCentral() }
+}
+rootProject.name = "uber-falso"
+include ":app"
