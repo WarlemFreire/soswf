@@ -98,6 +98,13 @@ export const CONFIG_PADRAO = {
   // só o usuário concede na tela do Android, e ligar sozinho um recurso que lê
   // a tela de outro aplicativo seria errado, mesmo sendo o aparelho dele.
   semaforoLigado: false,
+  // De onde vêm os cortes do semáforo. "auto": medidos nas ofertas dele por
+  // faixa horária; enquanto a faixa não tem amostra, valem os manuais abaixo.
+  // "manual": sempre os valores abaixo, em qualquer horário.
+  semaforoModo: "auto",
+  // Escala de CORRIDA OFERTADA (valor ÷ km e minutos da oferta), não de jornada.
+  // pisoKm: abaixo dele a oferta não sobe de "fraca"; 0 desliga o corte por km.
+  semaforoManual: { pisoHora: 30, idealHora: 40, otimoHora: 55, pisoKm: 2.5 },
   // Atualização pelo próprio app: receber também as versões de teste. Ligado
   // enquanto a fusão com o Rota 500 está em teste; desligue para só estáveis.
   canalTeste: true,

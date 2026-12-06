@@ -82,6 +82,34 @@ teste("faixa sem km ainda produz corte de hora", () => {
   assert.equal(c.pisoKm, 0, "sem km medido o corte por km é zero, não um chute");
 });
 
+const manual = { pisoHora: 28, idealHora: 38, otimoHora: 50, pisoKm: 2.2 };
+
+teste("modo manual ignora o medido e usa os valores digitados", () => {
+  const c = S.cortesAgora(TARDE, { aceite: aceiteCheio, config: { ...semConfig, semaforoModo: "manual", semaforoManual: manual } });
+  assert.equal(c.origem, "manual");
+  assert.equal(c.pisoHora, 28);
+  assert.equal(c.otimoHora, 50);
+  assert.equal(c.pisoKm, 2.2);
+});
+
+teste("automático usa o medido quando a faixa tem amostra", () => {
+  const c = S.cortesAgora(TARDE, { aceite: aceiteCheio, config: { ...semConfig, semaforoModo: "auto", semaforoManual: manual } });
+  assert.equal(c.origem, "medido");
+  assert.equal(c.pisoHora, 34);
+});
+
+teste("automático sem amostra cai nos valores digitados", () => {
+  const c = S.cortesAgora(TARDE, { aceite: {}, config: { ...semConfig, semaforoModo: "auto", semaforoManual: manual } });
+  assert.equal(c.origem, "manual");
+  assert.equal(c.pisoHora, 28);
+});
+
+teste("manual fora de ordem é arrumado para o serviço aceitar", () => {
+  const m = S.cortesManuais({ pisoHora: 40, idealHora: 30, otimoHora: 20, pisoKm: -1 });
+  assert.deepEqual(m, { pisoHora: 40, idealHora: 40, otimoHora: 40, pisoKm: 0 });
+  assert.equal(S.cortesManuais({ pisoHora: 0, idealHora: 40, otimoHora: 50 }), null, "sem piso não há corte");
+});
+
 teste("na web o semáforo não está disponível", () => {
   assert.equal(S.disponivel(), false);
 });

@@ -290,7 +290,6 @@ function secaoSemaforo() {
 
   const pintar = async () => {
     const e = await semaforo.estado();
-    const cortes = semaforo.cortesAgora();
 
     const filhos = [el("h2", { class: "secao__titulo" }, "Semáforo de ofertas")];
 
@@ -377,22 +376,7 @@ function secaoSemaforo() {
         )
       );
     }
-    if (!cortes) {
-      filhos.push(
-        el("p", { class: "campo__ajuda" },
-          "Ainda sem histórico suficiente nesta faixa horária. Até ter, o selo não " +
-          "aparece — melhor calado do que com cor chutada."
-        )
-      );
-    } else {
-      filhos.push(
-        el("p", { class: "campo__ajuda" },
-          `Agora (${cortes.periodo}): recusar abaixo de ${cortes.pisoHora.toFixed(0)} R$/h. ` +
-          `Boa a partir de ${cortes.idealHora.toFixed(0)}, ótima de ${cortes.otimoHora.toFixed(0)}. ` +
-          `Prejuízo abaixo de ${cortes.custoKm.toFixed(2).replace(".", ",")} R$/km.`
-        )
-      );
-    }
+    filhos.push(blocoCortes(() => pintar()));
 
     filhos.push(listaDeAreas(() => pintar()), blocoDiagnostico(e, () => pintar()));
 
@@ -405,6 +389,80 @@ function secaoSemaforo() {
     if (document.visibilityState === "visible") pintar();
   });
   return caixa;
+}
+
+/**
+ * Como o semáforo classifica, e o lugar de mandar nisso.
+ *
+ * Automático: os cortes saem das ofertas DELE naquele horário (percentis 30,
+ * 55 e 80). Enquanto o horário não tem 12 ofertas, valem os números digitados.
+ * Manual: os números digitados, sempre. O custo por km é chão nos dois.
+ */
+function blocoCortes(repintar) {
+  const modo = cfg("semaforoModo") === "manual" ? "manual" : "auto";
+  const cortes = semaforo.cortesAgora();
+  const reais = (v) => v.toFixed(2).replace(".", ",");
+
+  const chip = (valor, nome) =>
+    el("button", {
+      type: "button",
+      class: `chip ${modo === valor ? "chip--ativo" : ""}`.trim(),
+      onClick: async () => {
+        if (modo === valor) return;
+        await salvarConfig("semaforoModo", valor);
+        vibrar(8);
+        store.notificar();
+        await semaforo.sincronizar();
+        repintar();
+      },
+    }, nome);
+
+  const aoMudar = async () => {
+    await semaforo.sincronizar();
+    repintar();
+  };
+  const opc = { passo: 1, min: 0, max: 300, sufixo: "R$/h", aoMudar };
+
+  let agora;
+  if (!cortes) {
+    agora = "Sem corte agora: digite ao menos o piso em R$/h abaixo.";
+  } else {
+    const fonte = cortes.origem === "medido"
+      ? `medido em ${cortes.amostra} ofertas desta faixa (${cortes.periodo})`
+      : modo === "manual"
+        ? "seus valores"
+        : `seus valores, até esta faixa (${cortes.periodo}) ter 12 ofertas — tem ${cortes.amostra}`;
+    agora =
+      `Agora, ${fonte}: RECUSAR abaixo de ${cortes.pisoHora.toFixed(0)} R$/h, ` +
+      `FRACA de ${cortes.pisoHora.toFixed(0)} a ${cortes.idealHora.toFixed(0)}, ` +
+      `BOA de ${cortes.idealHora.toFixed(0)}, ÓTIMA de ${cortes.otimoHora.toFixed(0)}.` +
+      (cortes.pisoKm > 0 ? ` Abaixo de ${reais(cortes.pisoKm)} R$/km não passa de FRACA.` : "") +
+      (cortes.custoKm > 0 ? ` Abaixo de ${reais(cortes.custoKm)} R$/km (seu custo) é RECUSAR sempre.` : "");
+  }
+
+  return el("div", { class: "areas" },
+    el("h3", { class: "areas__titulo" }, "Como classifica"),
+    el("p", { class: "campo__ajuda" },
+      "O R$/h da oferta é valor ÷ minutos da corrida × 60; o R$/km é valor ÷ km da corrida. " +
+      "Conta só a corrida ofertada, sem o deslocamento até o passageiro."),
+    el("div", { class: "campo campo--coluna" },
+      el("span", { class: "campo__rotulo" }, "Cortes"),
+      el("div", { class: "campo__opcoes" },
+        chip("auto", "Automático"),
+        chip("manual", "Manual"))),
+    el("p", { class: "campo__ajuda" },
+      modo === "manual"
+        ? "Manual: valem sempre os números abaixo, em qualquer horário."
+        : "Automático: aprende com as ofertas que você recebe em cada horário. " +
+          "Enquanto não tiver 12 ofertas no horário, usa os números abaixo."),
+    numero("Recusar abaixo de", "semaforoManual.pisoHora", opc),
+    numero("Boa a partir de", "semaforoManual.idealHora", opc),
+    numero("Ótima a partir de", "semaforoManual.otimoHora", opc),
+    numero("Mínimo por km", "semaforoManual.pisoKm", { passo: 0.1, casas: 2, min: 0, max: 20, sufixo: "R$/km", aoMudar }),
+    el("p", { class: "campo__ajuda" },
+      "Mínimo por km em 0 desliga esse corte. O custo por km vem de Carro e combustível."),
+    el("p", { class: "campo__ajuda" }, agora),
+  );
 }
 
 /**
@@ -596,7 +654,7 @@ async function gravarCaminho(caminho, valor) {
 }
 
 /** Campo numerico com stepper — sem teclado do sistema, alvos grandes. */
-function numero(rotulo, caminho, { passo = 1, casas = 0, min = 0, max = Infinity, sufixo = "" } = {}) {
+function numero(rotulo, caminho, { passo = 1, casas = 0, min = 0, max = Infinity, sufixo = "", aoMudar } = {}) {
   const valorEl = el("span", { class: "campo__valor" }, "");
 
   const pintar = () => {
@@ -612,6 +670,7 @@ function numero(rotulo, caminho, { passo = 1, casas = 0, min = 0, max = Infinity
     pintar();
     vibrar(8);
     store.notificar();
+    aoMudar?.(novo);
   };
 
   pintar();

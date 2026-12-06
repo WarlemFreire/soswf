@@ -53,6 +53,14 @@ Atualize no fim de cada sessão de trabalho.
   combustível, Plataformas, Semáforo, No carro, Aparência, Assistente, Dados/backup/planilha,
   Atualização e testes (só no APK). CSS `.acordeao*` em `css/copiloto.css`.
 
+### Semáforo: como classifica
+- `Oferta.julgar` (Java) só compara: custo/km → RECUSAR; R$/h < piso → RECUSAR; ≥ ótimo e
+  R$/km ≥ pisoKm → ÓTIMA; ≥ ideal → BOA; senão FRACA. Escala de CORRIDA OFERTADA.
+- Os cortes vêm de `semaforo.cortesAgora` (JS). Modo `semaforoModo`: `auto` = percentis 30/55/80
+  das ofertas da faixa horária (mín. 12), caindo em `semaforoManual` enquanto não há amostra;
+  `manual` = sempre `semaforoManual` ({pisoHora, idealHora, otimoHora, pisoKm}). Editável em
+  Ajustes › Semáforo › "Como classifica".
+
 ## Versões e CI
 - versionCode = `github.run_number`; versionName `2.0.0`, `2.0.0-teste.N` (commit com
   `[publicar-teste]`), `2.0.0-dev.N`. Tags `copiloto-v…`; assets `copiloto-<sabor>-<versão>-b<N>.apk`.

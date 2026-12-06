@@ -97,27 +97,55 @@ export async function ligar(ligado) {
  * recusar corrida, e o selo não aparece em vez de aparecer com cor chutada.
  */
 export function cortesAgora(agora = Date.now(), { aceite, config } = {}) {
+  const c = config ?? configAtual();
   const periodo = M.periodoDe(agora);
   const referencia = (aceite ?? store.referenciaDeAceite())?.[periodo];
-  const hora = referencia?.hora;
-  if (!hora || !(hora.piso > 0)) return null;
+  const amostra = referencia?.n ?? 0;
+  // Chão absoluto: abaixo do custo de rodar a corrida dá prejuízo, seja qual
+  // for a hora. Vale nos dois modos.
+  const custoKm = custoTotalKm(c) || 0;
 
-  const km = referencia?.km;
-  return {
-    periodo,
-    // Quantas observações já existem neste período. O selo usa para dizer
-    // "aprendendo 7/12" em vez de ficar mudo sem explicação.
-    amostra: referencia?.n ?? 0,
-    pisoHora: hora.piso,
-    idealHora: hora.ideal,
-    otimoHora: hora.otimo,
-    // O piso por km do semáforo é da OFERTA, não da jornada — por isso ele pode
-    // existir aqui e não existir no piso de aceite da tela principal.
-    pisoKm: km?.piso ?? 0,
-    // Chão absoluto: abaixo do custo de rodar a corrida dá prejuízo, seja qual
-    // for a hora. O único corte que não depende de histórico.
-    custoKm: custoTotalKm(config ?? undefined) || 0,
-  };
+  const manual = cortesManuais(c?.semaforoManual);
+  if (c?.semaforoModo === "manual" && manual) {
+    return { periodo, amostra, origem: "manual", ...manual, custoKm };
+  }
+
+  const hora = referencia?.hora;
+  if (hora && hora.piso > 0) {
+    const km = referencia?.km;
+    return {
+      periodo,
+      // Quantas observações já existem neste período. O selo usa para dizer
+      // "aprendendo 7/12" em vez de ficar mudo sem explicação.
+      amostra,
+      origem: "medido",
+      pisoHora: hora.piso,
+      idealHora: hora.ideal,
+      otimoHora: hora.otimo,
+      // O piso por km do semáforo é da OFERTA, não da jornada — por isso ele pode
+      // existir aqui e não existir no piso de aceite da tela principal.
+      pisoKm: km?.piso ?? 0,
+      custoKm,
+    };
+  }
+
+  // Automático sem amostra neste horário: valem os números que ELE digitou.
+  // Não é cor chutada -- é a regra dele, e está escrita nos Ajustes.
+  if (manual) return { periodo, amostra, origem: "manual", ...manual, custoKm };
+  return null;
+}
+
+/**
+ * Os valores digitados, arrumados para o serviço aceitar: o Java só julga com
+ * piso > 0 e ideal/ótimo em ordem crescente. Sem piso, não há corte manual.
+ */
+export function cortesManuais(m) {
+  const n = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+  const pisoHora = n(m?.pisoHora);
+  if (!pisoHora) return null;
+  const idealHora = Math.max(n(m?.idealHora), pisoHora);
+  const otimoHora = Math.max(n(m?.otimoHora), idealHora);
+  return { pisoHora, idealHora, otimoHora, pisoKm: n(m?.pisoKm) };
 }
 
 /**
