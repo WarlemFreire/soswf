@@ -27,100 +27,161 @@ import { abrirConfigDaIA, abrirPergunta } from "./tela-ia.js";
 import { abrirEditorDeZonas, abrirDetalheDeZona } from "./tela-zonas.js";
 import { secaoAtualizacao } from "./atualizacao.js";
 
+/**
+ * Ajustes em blocos fechados. Eram treze seções abertas uma embaixo da outra e
+ * achar algo exigia rolar a tela inteira. Agora são oito blocos, na ordem em que
+ * o motorista procura, cada um com o que tem dentro escrito embaixo do nome; um
+ * toque abre. As seções originais ficam intactas dentro dos blocos (algumas se
+ * redesenham sozinhas), e o bloco lembra se estava aberto enquanto o app vive.
+ */
+const blocosAbertos = new Set();
+
+function bloco(id, icone, titulo, resumo, secoes) {
+  const corpo = el("div", { class: "acordeao__corpo", id: `bloco-${id}` }, ...secoes.filter(Boolean));
+  const aberto = blocosAbertos.has(id);
+  const seta = el("span", { class: "acordeao__seta", "aria-hidden": "true" }, aberto ? "▾" : "▸");
+  const cabeca = el(
+    "button",
+    { type: "button", class: "acordeao__cabeca", "aria-expanded": String(aberto), "aria-controls": `bloco-${id}` },
+    el("span", { class: "acordeao__icone", "aria-hidden": "true" }, icone),
+    el("span", { class: "acordeao__textos" },
+      el("span", { class: "acordeao__titulo" }, titulo),
+      el("span", { class: "acordeao__resumo" }, resumo)),
+    seta
+  );
+  const item = el("section", {
+    class: `acordeao ${secoes.filter(Boolean).length === 1 ? "acordeao--unico" : ""} ${aberto ? "acordeao--aberto" : ""}`.trim(),
+  }, cabeca, corpo);
+  corpo.hidden = !aberto;
+  cabeca.addEventListener("click", () => {
+    const abrir = corpo.hidden;
+    corpo.hidden = !abrir;
+    item.classList.toggle("acordeao--aberto", abrir);
+    cabeca.setAttribute("aria-expanded", String(abrir));
+    seta.textContent = abrir ? "▾" : "▸";
+    abrir ? blocosAbertos.add(id) : blocosAbertos.delete(id);
+    vibrar(8);
+    if (abrir) setTimeout(() => cabeca.scrollIntoView({ block: "start", behavior: "smooth" }), 30);
+  });
+  return item;
+}
+
 export function montarConfig(raiz) {
   limpar(raiz);
 
-  raiz.append(
-    secao("Metas do dia (bruto)", [
-      numero("Mínima", "metaMinima", { passo: 10, sufixo: "R$" }),
-      numero("Ideal", "metaIdeal", { passo: 10, sufixo: "R$" }),
-      numero("Ótima", "metaOtima", { passo: 10, sufixo: "R$" }),
-      numero("Hora limite para a meta", "horaLimiteMeta", { passo: 1, min: 0, max: 23, sufixo: "h" }),
-      numero("Janela do bloco", "blocoMin", { passo: 15, min: 30, max: 300, sufixo: "min" }),
-      el(
-        "p",
-        { class: "folha__ajuda" },
-        "O bloco mostra como está indo o pedaço recente da jornada, sem o peso das horas fracas " +
-          "do começo do dia. Abaixo de 2h a janela costuma ficar magra demais para significar algo."
-      ),
-    ]),
-
-    secao("Faixa de R$/hora", [
-      numero("Piso", "faixaHora.piso", { passo: 1, sufixo: "R$/h" }),
-      numero("Ideal", "faixaHora.ideal", { passo: 1, sufixo: "R$/h" }),
-      numero("Ótimo", "faixaHora.otimo", { passo: 1, sufixo: "R$/h" }),
-    ]),
-
-    secaoFaixasKm(),
-
-    secao("Custo do carro", [
-      numero("Preço do GNV", "precoGnv", { passo: 0.1, casas: 2, sufixo: "R$/m³" }),
-      numero("Consumo de GNV", "kmPorM3", { passo: 0.5, casas: 1, sufixo: "km/m³" }),
-      numero("Preço do etanol", "precoEtanol", { passo: 0.1, casas: 2, sufixo: "R$/l" }),
-      numero("Consumo de etanol", "kmPorLitro", { passo: 0.5, casas: 1, sufixo: "km/l" }),
-      numero("% rodado no GNV", "mixGnvPct", { passo: 5, min: 0, max: 100, sufixo: "%" }),
-      numero("Desgaste do carro", "custoDesgasteKm", { passo: 0.05, casas: 2, sufixo: "R$/km" }),
-      resumoCusto(),
-    ]),
-
-    secao("Abastecimento", [
-      el(
-        "p",
-        { class: "folha__ajuda" },
-        "Os valores acima são semente. A partir do segundo abastecimento com odômetro, " +
-          "o custo por km passa a ser medido de bomba a bomba — e o histórico inteiro é recalculado."
-      ),
-      painelCombustivel(),
-      listaDeCustos(),
-      el(
-        "button",
-        { type: "button", class: "botao botao--primario", onClick: () => abrirCusto() },
-        "Registrar abastecimento ou gasto",
-      ),
-    ]),
-
-    secao("Plataformas", [
-      escolha("Principal (já vem selecionada)", "plataformaPrincipal", PLATAFORMAS.map((p) => ({ valor: p.id, nome: p.nome }))),
-      ...PLATAFORMAS.map((p) =>
-        interruptor(`Mostrar ${p.nome}`, null, {
-          ler: () => cfg("plataformasAtivas").includes(p.id),
-          gravar: async (ligado) => {
-            const atuais = new Set(cfg("plataformasAtivas"));
-            ligado ? atuais.add(p.id) : atuais.delete(p.id);
-            await salvarConfig("plataformasAtivas", PLATAFORMAS.map((x) => x.id).filter((id) => atuais.has(id)));
-          },
-        })
-      ),
-    ]),
-
-    secaoAssistente(),
-
-    secaoSemaforo(),
-
-    secao("No carro", [
-      interruptor("Marcar a zona no registro (GPS)", "marcarPosicao"),
-      interruptor("Medir o km por GPS", "rastrearKm", {
-        aoMudar: (ligado) => (ligado ? store.ligarRastreio() : store.desligarRastreio()),
-      }),
-      interruptor("Manter a tela ligada", "manterTelaLigada", {
-        aoMudar: (ligado) => (ligado ? manterTelaLigada() : liberarTela()),
-      }),
-      interruptor("Vibrar ao registrar", "vibrar"),
-      interruptor("Ler resultados em voz alta", "tts"),
-      interruptor("Modo dirigindo", "modoDirigindo"),
-      escolha("Tema", "tema", [
-        { valor: "auto", nome: "Automático" },
-        { valor: "escuro", nome: "Sempre escuro" },
-        { valor: "claro", nome: "Sempre claro" },
+  const blocos = [
+    bloco("metas", "🎯", "Metas e ritmo", "Metas do dia, faixa de R$/hora, faixas de R$/km", [
+      secao("Metas do dia (bruto)", [
+        numero("Mínima", "metaMinima", { passo: 10, sufixo: "R$" }),
+        numero("Ideal", "metaIdeal", { passo: 10, sufixo: "R$" }),
+        numero("Ótima", "metaOtima", { passo: 10, sufixo: "R$" }),
+        numero("Hora limite para a meta", "horaLimiteMeta", { passo: 1, min: 0, max: 23, sufixo: "h" }),
+        numero("Janela do bloco", "blocoMin", { passo: 15, min: 30, max: 300, sufixo: "min" }),
+        el(
+          "p",
+          { class: "folha__ajuda" },
+          "O bloco mostra como está indo o pedaço recente da jornada, sem o peso das horas fracas " +
+            "do começo do dia. Abaixo de 2h a janela costuma ficar magra demais para significar algo."
+        ),
       ]),
-      numero("Escurecer a partir de", "horaModoNoturno", { passo: 1, min: 0, max: 23, sufixo: "h" }),
-      numero("Avisar pausa longa após", "alertaPausaMin", { passo: 5, sufixo: "min" }),
+      secao("Faixa de R$/hora", [
+        numero("Piso", "faixaHora.piso", { passo: 1, sufixo: "R$/h" }),
+        numero("Ideal", "faixaHora.ideal", { passo: 1, sufixo: "R$/h" }),
+        numero("Ótimo", "faixaHora.otimo", { passo: 1, sufixo: "R$/h" }),
+      ]),
+      secaoFaixasKm(),
     ]),
 
-    secaoDados(),
+    bloco("carro", "⛽", "Carro e combustível", "Preços, consumo, desgaste, abastecimentos", [
+      secao("Custo do carro", [
+        numero("Preço do GNV", "precoGnv", { passo: 0.1, casas: 2, sufixo: "R$/m³" }),
+        numero("Consumo de GNV", "kmPorM3", { passo: 0.5, casas: 1, sufixo: "km/m³" }),
+        numero("Preço do etanol", "precoEtanol", { passo: 0.1, casas: 2, sufixo: "R$/l" }),
+        numero("Consumo de etanol", "kmPorLitro", { passo: 0.5, casas: 1, sufixo: "km/l" }),
+        numero("% rodado no GNV", "mixGnvPct", { passo: 5, min: 0, max: 100, sufixo: "%" }),
+        numero("Desgaste do carro", "custoDesgasteKm", { passo: 0.05, casas: 2, sufixo: "R$/km" }),
+        resumoCusto(),
+      ]),
+      secao("Abastecimento", [
+        el(
+          "p",
+          { class: "folha__ajuda" },
+          "Os valores acima são semente. A partir do segundo abastecimento com odômetro, " +
+            "o custo por km passa a ser medido de bomba a bomba — e o histórico inteiro é recalculado."
+        ),
+        painelCombustivel(),
+        listaDeCustos(),
+        el(
+          "button",
+          { type: "button", class: "botao botao--primario", onClick: () => abrirCusto() },
+          "Registrar abastecimento ou gasto",
+        ),
+      ]),
+    ]),
 
-    secaoAtualizacao({ secao, interruptor }) || ""
-  );
+    bloco("plataformas", "📱", "Plataformas", "Uber, 99, inDrive e a principal", [
+      secao("Plataformas", [
+        escolha("Principal (já vem selecionada)", "plataformaPrincipal", PLATAFORMAS.map((p) => ({ valor: p.id, nome: p.nome }))),
+        ...PLATAFORMAS.map((p) =>
+          interruptor(`Mostrar ${p.nome}`, null, {
+            ler: () => cfg("plataformasAtivas").includes(p.id),
+            gravar: async (ligado) => {
+              const atuais = new Set(cfg("plataformasAtivas"));
+              ligado ? atuais.add(p.id) : atuais.delete(p.id);
+              await salvarConfig("plataformasAtivas", PLATAFORMAS.map((x) => x.id).filter((id) => atuais.has(id)));
+            },
+          })
+        ),
+      ]),
+    ]),
+
+    bloco("semaforo", "🚦", "Semáforo de ofertas", "Leitura da oferta na tela e áreas de risco", [
+      secaoSemaforo(),
+    ]),
+
+    bloco("carro-uso", "🛞", "No carro", "GPS, tela ligada, vibração, voz, alerta de pausa", [
+      secao("No carro", [
+        interruptor("Marcar a zona no registro (GPS)", "marcarPosicao"),
+        interruptor("Medir o km por GPS", "rastrearKm", {
+          aoMudar: (ligado) => (ligado ? store.ligarRastreio() : store.desligarRastreio()),
+        }),
+        interruptor("Manter a tela ligada", "manterTelaLigada", {
+          aoMudar: (ligado) => (ligado ? manterTelaLigada() : liberarTela()),
+        }),
+        interruptor("Vibrar ao registrar", "vibrar"),
+        interruptor("Ler resultados em voz alta", "tts"),
+        interruptor("Modo dirigindo", "modoDirigindo"),
+        numero("Avisar pausa longa após", "alertaPausaMin", { passo: 5, sufixo: "min" }),
+      ]),
+    ]),
+
+    bloco("aparencia", "🌙", "Aparência", "Tema e horário do modo noturno", [
+      secao("Aparência", [
+        escolha("Tema", "tema", [
+          { valor: "auto", nome: "Automático" },
+          { valor: "escuro", nome: "Sempre escuro" },
+          { valor: "claro", nome: "Sempre claro" },
+        ]),
+        numero("Escurecer a partir de", "horaModoNoturno", { passo: 1, min: 0, max: 23, sufixo: "h" }),
+      ]),
+    ]),
+
+    bloco("assistente", "💬", "Assistente", "Assistente opcional por IA: chave e modelo", [
+      secaoAssistente(),
+    ]),
+
+    bloco("dados", "💾", "Dados, backup e planilha", "Exportar, importar, CSV e apagar", [
+      secaoDados(),
+    ]),
+
+    // Só existe no APK: na web o bloco nem aparece.
+    (() => {
+      const atualizacao = secaoAtualizacao({ secao, interruptor });
+      return atualizacao && bloco("atualizacao", "🔄", "Atualização e testes",
+        "Versão do app, buscar atualizações, simulação", [atualizacao]);
+    })(),
+  ];
+  raiz.append(...blocos.filter(Boolean));
 }
 
 /* ------------------------------------------------------------ componentes */
