@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
         // Plugin que mora no proprio app nao e descoberto sozinho: tem que ser
         // registrado antes do bridge subir.
         registerPlugin(SemaforoPlugin.class);
+        registerPlugin(JornadaPlugin.class);
         super.onCreate(estado);
     }
 }

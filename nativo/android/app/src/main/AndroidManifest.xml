@@ -26,6 +26,17 @@
         </activity>
 
 
+        <!-- Jornada esquecida: alarme da vigia, "Sim" da pergunta, notificacao
+             arrastada para fora, celular reiniciado e app atualizado. -->
+        <receiver
+            android:name=".JornadaReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -45,4 +56,9 @@
     <!-- INTERNET nao e usada pelo app: tudo e local. Fica porque o WebView
          do Capacitor exige para servir os proprios arquivos. -->
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Notificacao da jornada aberta e perguntas de jornada esquecida. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Depois de reiniciar o celular, avisa que a jornada continua aberta. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 </manifest>

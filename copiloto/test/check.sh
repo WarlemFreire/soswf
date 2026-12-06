@@ -22,6 +22,10 @@ for v in validar-xml.py validar-plugincall.py; do
     python3 "$validador" || erros=1
   fi
 done
+testes_java="$(dirname "$0")/../../nativo/scripts/testar-java.sh"
+if [ -f "$testes_java" ]; then
+  sh "$testes_java" || erros=1
+fi
 for suite in "$(dirname "$0")"/*.test.mjs; do
   node "$suite" || erros=1
 done

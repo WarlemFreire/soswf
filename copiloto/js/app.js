@@ -16,6 +16,7 @@ import { mostrarToast, vibrar, falar } from "./feedback.js";
 import { formatarDuracao, MINUTO } from "./metrics.js";
 import { nativo } from "./plataforma.js";
 import * as semaforo from "./semaforo.js";
+import * as jornadaNativa from "./jornada-nativa.js";
 
 const TELAS = {
   agora: () => {},
@@ -40,6 +41,8 @@ async function iniciar() {
   // Depois da jornada: o semáforo precisa da referência de aceite já carregada
   // para mandar cortes verdadeiros, e não zeros, ao serviço.
   if (cfg("semaforoLigado")) semaforo.iniciar();
+  // Notificação da jornada e vigia da jornada esquecida (só no APK).
+  jornadaNativa.iniciar();
 
   let aberta = "agora";
   const abrirTela = (id, { doHistorico = false } = {}) => {

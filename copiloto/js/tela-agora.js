@@ -769,7 +769,7 @@ function blocoAcoes(pausa, reduzido) {
   return el("div", { class: "acoes" }, el("div", { class: "acoes__par" }, registrar, pausar));
 }
 
-function escolherPausa() {
+export function escolherPausa() {
   vibrar();
   let folha;
   const grade = chips(MOTIVOS_PAUSA, {

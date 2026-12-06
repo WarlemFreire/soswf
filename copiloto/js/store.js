@@ -366,11 +366,11 @@ export async function carregarModelo() {
   return ultimoModelo;
 }
 
-export async function fecharJornada({ odometroFim, observacoes } = {}) {
+export async function fecharJornada({ odometroFim, observacoes, horaFim } = {}) {
   const jornada = jornadaAtiva();
   if (!jornada) return null;
 
-  if (M.pausaAberta(estado.pausas)) await encerrarPausa();
+  if (M.pausaAberta(estado.pausas)) await encerrarPausa(horaFim);
   await liberarTela();
 
   // Para antes de montar `fechada`: o último trecho medido tem que entrar no
@@ -380,7 +380,8 @@ export async function fecharJornada({ odometroFim, observacoes } = {}) {
   const fechada = {
     ...jornada,
     kmGps: kmGps ?? jornada.kmGps ?? 0,
-    horaFim: Date.now(),
+    // Fim informado (jornada esquecida, fechada no último ganho) ou agora.
+    horaFim: Number.isFinite(horaFim) ? Math.max(jornada.horaInicio, Math.min(Date.now(), horaFim)) : Date.now(),
     odometroFim: odometroOuNulo(odometroFim),
     observacoes: observacoes ?? jornada.observacoes ?? "",
     status: "fechada",
@@ -782,10 +783,12 @@ export async function iniciarPausa(motivo) {
   return pausa;
 }
 
-export async function encerrarPausa() {
+export async function encerrarPausa(quando) {
   const aberta = M.pausaAberta(estado.pausas);
   if (!aberta) return null;
-  const fechada = { ...aberta, horaFim: Date.now() };
+  // `quando` vem do fechamento de jornada esquecida: a pausa termina junto com ela.
+  const fim = Number.isFinite(quando) ? Math.max(aberta.horaInicio, Math.min(Date.now(), quando)) : Date.now();
+  const fechada = { ...aberta, horaFim: fim };
   await db.put("pausas", fechada);
   estado.pausas = estado.pausas.map((p) => (p.id === aberta.id ? fechada : p));
   notificar();

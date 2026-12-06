@@ -1,0 +1,109 @@
+// jornada-nativa.js — liga o app à notificação da jornada e à vigia da jornada
+// esquecida, que vivem no lado nativo (JornadaPlugin).
+//
+// Na web não faz nada: notificação com o app fechado só existe no APK.
+//
+// O nativo nunca grava no banco. Ele devolve PENDÊNCIAS -- o botão tocado numa
+// notificação e o encerramento por inatividade -- e quem aplica é este módulo,
+// quando o app abre ou volta para a frente.
+
+import * as store from "./store.js";
+import { nativo } from "./plataforma.js";
+import { retratoDaJornada, assinaturaDoRetrato } from "./retrato-jornada.js";
+import { mostrarToast, vibrar } from "./feedback.js";
+import { abrirRegistro } from "./tela-registro.js";
+import { abrirFechamento } from "./tela-fechamento.js";
+import { escolherPausa } from "./tela-agora.js";
+
+const REENVIO_MS = 5 * 60 * 1000;
+let ultimaAssinatura = null;
+let ultimoEnvio = 0;
+let pediuPermissao = false;
+
+function plugin() {
+  return globalThis.Capacitor?.Plugins?.Jornada ?? null;
+}
+
+export function iniciar() {
+  if (!nativo() || !plugin()) return;
+  store.assinar(() => sincronizar());
+  // O tempo ativo o nativo conta sozinho; o reenvio periódico só corrige deriva.
+  setInterval(() => sincronizar(), 60 * 1000);
+  plugin().addListener("pendencia", () => aplicarPendencias());
+  globalThis.Capacitor?.Plugins?.App?.addListener?.("appStateChange", ({ isActive }) => {
+    if (isActive) aplicarPendencias();
+  });
+  sincronizar(true);
+  aplicarPendencias();
+}
+
+async function sincronizar(forcar = false) {
+  const p = plugin();
+  if (!p) return;
+  const estado = store.snapshot();
+  const retrato = retratoDaJornada({
+    jornada: store.jornadaAtiva(),
+    registros: estado.registros,
+    pausas: estado.pausas,
+    saldoDia: store.saldoDoDia(),
+  });
+  const assinatura = assinaturaDoRetrato(retrato);
+  const agora = Date.now();
+  if (!forcar && assinatura === ultimaAssinatura && agora - ultimoEnvio < REENVIO_MS) return;
+  ultimaAssinatura = assinatura;
+  ultimoEnvio = agora;
+  if (retrato.aberta && !pediuPermissao) {
+    pediuPermissao = true;
+    try { await p.permissao(); } catch { /* sem permissão, o app segue igual */ }
+  }
+  try { await p.atualizar(retrato); } catch { /* nativo indisponível: nada a fazer */ }
+}
+
+async function aplicarPendencias() {
+  const p = plugin();
+  if (!p) return;
+  let pendencia;
+  try { pendencia = await p.pendencias(); } catch { return; }
+  if (!pendencia) return;
+
+  const jornada = store.jornadaAtiva();
+  if (pendencia.encerrarEm && jornada && jornada.id === pendencia.encerrarJornadaId) {
+    // Três perguntas sem resposta: fecha no horário presumido (último ganho, ou
+    // início da pausa esquecida), não agora -- senão o tempo parado entra no R$/h.
+    const fim = Math.max(jornada.horaInicio, Math.min(Date.now(), pendencia.encerrarEm));
+    const fechada = await store.fecharJornada({ horaFim: fim });
+    const hora = new Date(fim).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    vibrar([30, 80, 30]);
+    mostrarToast({
+      titulo: `Jornada encerrada às ${hora} por inatividade`,
+      detalhe: "Três perguntas sem resposta. Toque em desfazer para reabrir.",
+      tom: "alerta",
+      duracao: 20000,
+      aoDesfazer: fechada ? async () => { await store.reabrirJornada(fechada.id); } : undefined,
+    });
+    return;
+  }
+
+  if (!pendencia.acao || !store.jornadaAtiva()) return;
+  switch (pendencia.acao) {
+    case "pausar":
+      if (!store.pausaEmCurso()) escolherPausa();
+      break;
+    case "retomar":
+      if (store.pausaEmCurso()) await store.encerrarPausa();
+      break;
+    case "registrar":
+      abrirRegistro();
+      break;
+    case "encerrar":
+      abrirFechamento();
+      break;
+    case "continuar":
+      // Depois de reiniciar o celular: o GPS só volta com o app aberto.
+      await store.ligarRastreio().catch(() => {});
+      sincronizar(true);
+      break;
+    default:
+      break;
+  }
+}
