@@ -161,7 +161,8 @@ public class SemaforoService extends AccessibilityService {
                 this, deOnde,
                 String.join("\n", colheita.tudo),
                 colheita.cartao == null ? "" : String.join("\n", colheita.cartao),
-                oferta != null);
+                oferta != null,
+                colheita.estrutura());
 
         if (oferta != null) Diagnostico.marcar(this, Diagnostico.K_ULT_OFERTA);
 
@@ -249,6 +250,7 @@ public class SemaforoService extends AccessibilityService {
             } finally {
                 raiz.recycle();
             }
+            c.janelas = raizes.size();
             if (melhor == null || (melhor.cartao == null && c.cartao != null)) melhor = c;
         }
         return melhor;
@@ -262,6 +264,17 @@ public class SemaforoService extends AccessibilityService {
         List<String> cartao = null;
         int profundidadeDoCartao = -1;
         int nos = 0;
+        int janelas = 0;
+        /** Classes dos nos, contadas. Sem texto: so o tipo de cada pedaco da tela. */
+        final java.util.Map<String, Integer> classes = new java.util.TreeMap<>();
+
+        String estrutura() {
+            StringBuilder b = new StringBuilder("janelas=").append(janelas).append(" nos=").append(nos);
+            for (java.util.Map.Entry<String, Integer> e : classes.entrySet()) {
+                b.append(' ').append(e.getKey()).append('x').append(e.getValue());
+            }
+            return b.toString();
+        }
     }
 
     /**
@@ -275,6 +288,11 @@ public class SemaforoService extends AccessibilityService {
         List<String> meu = new ArrayList<>();
         if (no == null || colheita.nos >= MAX_NOS) return meu;
         colheita.nos++;
+        CharSequence classe = no.getClassName();
+        if (classe != null) {
+            String curta = classe.toString().substring(classe.toString().lastIndexOf('.') + 1);
+            colheita.classes.merge(curta, 1, Integer::sum);
+        }
 
         CharSequence texto = no.getText();
         if (texto != null && texto.length() > 0) meu.add(texto.toString());

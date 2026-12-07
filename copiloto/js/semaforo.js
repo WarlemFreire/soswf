@@ -213,6 +213,7 @@ export function diagnosticoEmTexto(capturas) {
         `--- captura ${i + 1} · ${quando} · ${c.pacote}`,
         `leu os números: ${c.leu ? "sim" : "NÃO"}`,
         `isolou o cartão: ${c.cartao ? "sim" : "NÃO"}`,
+        c.estrutura ? `[estrutura] ${c.estrutura}` : "",
         c.cartao ? `[cartão]\n${c.cartao}` : "",
         `[tela inteira]\n${c.tela}`,
       ]

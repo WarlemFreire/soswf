@@ -31,7 +31,7 @@ public final class Diagnostico {
     private static final String K_CAPTURAS = "diagCapturas";
 
     /** Amostra, nao log. */
-    private static final int MAX_CAPTURAS = 12;
+    private static final int MAX_CAPTURAS = 40;
     private static final int MAX_LETRAS = 2500;
 
     /** Desliga sozinho depois disto, mesmo que ele esqueca. */
@@ -113,6 +113,23 @@ public final class Diagnostico {
      * @param leu        se os tres numeros sairam
      */
     public static void guardar(Context contexto, String pacote, String telaInteira, String cartao, boolean leu) {
+        guardar(contexto, pacote, telaInteira, cartao, leu, "");
+    }
+
+    /**
+     * Captura parecida com oferta: tem cartao, leu os numeros ou mostra
+     * dinheiro. Essas sobrevivem; as de navegacao (que chegam uma por segundo
+     * durante a corrida) saem primeiro. Era o que acontecia: 12 vagas, e o
+     * mapa da 99 empurrava a oferta para fora em dez segundos.
+     */
+    static boolean interessante(String tela, String cartao, boolean leu) {
+        if (leu || (cartao != null && !cartao.isEmpty())) return true;
+        return tela != null && tela.matches("(?s).*(R\\$|\\d+,\\d{2}).*");
+    }
+
+    /** @param estrutura resumo da arvore (janelas, nos, classes), sem texto */
+    public static void guardar(Context contexto, String pacote, String telaInteira, String cartao, boolean leu,
+                               String estrutura) {
         if (!ligado(contexto)) return;
         try {
             SharedPreferences p = prefs(contexto);
@@ -124,12 +141,29 @@ public final class Diagnostico {
             item.put("leu", leu);
             item.put("tela", cortar(telaInteira));
             item.put("cartao", cortar(cartao));
+            item.put("estrutura", estrutura == null ? "" : estrutura);
+            item.put("interessante", interessante(telaInteira, cartao, leu));
 
-            JSONArray nova = new JSONArray();
-            nova.put(item);
-            for (int i = 0; i < lista.length() && nova.length() < MAX_CAPTURAS; i++) {
-                nova.put(lista.get(i));
+            // Mesma tela da ultima captura (mapa parado, tela vazia repetida): nao repete.
+            if (lista.length() > 0) {
+                JSONObject ultima = lista.getJSONObject(0);
+                if (ultima.optString("tela").equals(item.optString("tela"))
+                        && ultima.optString("cartao").equals(item.optString("cartao"))) return;
             }
+
+            java.util.List<Object> todas = new java.util.ArrayList<>();
+            todas.add(item);
+            for (int i = 0; i < lista.length(); i++) todas.add(lista.get(i));
+            // Cheio: sai a captura comum mais velha; as interessantes ficam.
+            while (todas.size() > MAX_CAPTURAS) {
+                int sai = -1;
+                for (int i = todas.size() - 1; i >= 0; i--) {
+                    if (!((JSONObject) todas.get(i)).optBoolean("interessante", false)) { sai = i; break; }
+                }
+                todas.remove(sai >= 0 ? sai : todas.size() - 1);
+            }
+            JSONArray nova = new JSONArray();
+            for (Object o : todas) nova.put(o);
             p.edit().putString(K_CAPTURAS, nova.toString()).apply();
         } catch (Exception erro) {
             // Diagnostico nunca pode derrubar o semaforo.
