@@ -15,6 +15,9 @@
     com.taxis99 e o app de PASSAGEIRO da 99, e era o unico da 99 que estava aqui,
     entao oferta da 99 nunca chegava ao servico. Sem isso o servico receberia evento de
     banco, mensagem e tudo mais, e ele nao tem nada que ver isso.
+  - flagRetrieveInteractiveWindows + typeWindowsChanged: a oferta da Uber/99
+    pode vir numa JANELA FLUTUANTE por cima do Waze/Maps. Sem isto o servico so
+    via a janela em foco (o mapa) e nunca achava a oferta.
   - notificationTimeout de 100 ms: era 500, e meio segundo de atraso pesa quando
     ele recusa uma corrida e a proxima entra logo atras. Segura a enxurrada sem
     atrasar a decisao.
@@ -23,9 +26,9 @@
   quiser. O texto lido nao e gravado nem enviado a lugar nenhum.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowContentChanged|typeWindowStateChanged"
+    android:accessibilityEventTypes="typeWindowContentChanged|typeWindowStateChanged|typeWindowsChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews"
+    android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews|flagRetrieveInteractiveWindows"
     android:canRetrieveWindowContent="true"
     android:description="@string/semaforo_descricao"
     android:notificationTimeout="100"

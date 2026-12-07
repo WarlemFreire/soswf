@@ -285,6 +285,10 @@ export async function iniciar() {
   if (!disponivel() || ligadoAoServico) return false;
   ligadoAoServico = true;
 
+  // A config diz "ligado", mas a flag do Android pode ter ficado para trás
+  // (reinstalação, dados limpos, versão antiga). Quem manda é a config.
+  await plugin().ligar({ ligado: true }).catch(() => {});
+
   plugin().addListener("oferta", (oferta) => {
     guardar(oferta).catch(() => {
       /* sem banco a oferta se perde; o selo já apareceu, que é o que decide */

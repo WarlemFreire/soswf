@@ -37,7 +37,50 @@ public final class Diagnostico {
     /** Desliga sozinho depois disto, mesmo que ele esqueca. */
     private static final long DURACAO_MS = 2 * 60 * 60 * 1000L;
 
+    // Marcas de vida do leitor: so HORARIOS e o nome do app, nunca texto.
+    // Sempre ligadas, para a tela de Ajustes poder dizer em que passo ele para:
+    // nao recebe evento, recebe mas nao acha cartao, acha mas nao le os numeros,
+    // ou le e mostra.
+    static final String K_ULT_EVENTO = "vidaEvento";
+    static final String K_ULT_PACOTE = "vidaPacote";
+    static final String K_ULT_CARTAO = "vidaCartao";
+    static final String K_ULT_OFERTA = "vidaOferta";
+    static final String K_ULT_SELO = "vidaSelo";
+    /** Eventos chegam a cada 100 ms; gravar a cada um seria desperdicio. */
+    private static final long INTERVALO_MARCA_MS = 3000;
+    private static final java.util.Map<String, Long> ultimaMarca = new java.util.HashMap<>();
+
     private Diagnostico() {}
+
+    static void marcarEvento(Context contexto, String pacote) {
+        if (!pode(K_ULT_EVENTO)) return;
+        prefs(contexto).edit()
+                .putLong(K_ULT_EVENTO, System.currentTimeMillis())
+                .putString(K_ULT_PACOTE, pacote == null ? "" : pacote)
+                .apply();
+    }
+
+    static void marcar(Context contexto, String chave) {
+        if (!pode(chave)) return;
+        prefs(contexto).edit().putLong(chave, System.currentTimeMillis()).apply();
+    }
+
+    private static synchronized boolean pode(String chave) {
+        long agora = System.currentTimeMillis();
+        Long antes = ultimaMarca.get(chave);
+        if (antes != null && agora - antes < INTERVALO_MARCA_MS) return false;
+        ultimaMarca.put(chave, agora);
+        return true;
+    }
+
+    /** As marcas de vida, para o plugin devolver ao app. */
+    static long vida(Context contexto, String chave) {
+        return prefs(contexto).getLong(chave, 0);
+    }
+
+    static String vidaPacote(Context contexto) {
+        return prefs(contexto).getString(K_ULT_PACOTE, "");
+    }
 
     public static boolean ligado(Context contexto) {
         SharedPreferences p = prefs(contexto);

@@ -324,6 +324,8 @@ function secaoSemaforo() {
         gravar: async (v) => {
           await salvarConfig("semaforoLigado", v);
           await semaforo.ligar(v);
+          // Ligado agora: escuta as ofertas sem esperar o app reabrir.
+          if (v) await semaforo.iniciar();
         },
         aoMudar: () => pintar(),
       })
@@ -377,6 +379,7 @@ function secaoSemaforo() {
         )
       );
     }
+    if (cfg("semaforoLigado")) filhos.push(oQueOLeitorViu(e));
     filhos.push(blocoCortes(() => pintar()));
 
     filhos.push(listaDeAreas(() => pintar()), blocoDiagnostico(e, () => pintar()));
@@ -390,6 +393,55 @@ function secaoSemaforo() {
     if (document.visibilityState === "visible") pintar();
   });
   return caixa;
+}
+
+/** "há 3 min", "nunca". Instante em ms. */
+function haQuanto(ms) {
+  if (!ms) return "nunca";
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (s < 60) return "agora há pouco";
+  const m = Math.round(s / 60);
+  if (m < 60) return `há ${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 48) return `há ${h} h`;
+  return `há ${Math.round(h / 24)} dias`;
+}
+
+const NOMES_APP = [["com.ubercab.driver", "Uber"], ["com.ubercab", "Uber"], ["com.app99", "99"], ["br.com.taxis99", "99"], ["com.taxis99", "99"], ["com.indriver", "inDrive"], ["sinet.startup.inDriver", "inDrive"]];
+function nomeDoApp(pacote) {
+  if (!pacote) return "";
+  const achado = NOMES_APP.find(([p]) => pacote.startsWith(p));
+  return achado ? achado[1] : pacote;
+}
+
+/**
+ * A corrente do semáforo, elo por elo: o leitor está de pé, viu o app de
+ * corrida, achou o cartão da oferta, leu os números, mostrou o selo. Onde a
+ * corrente para é onde está o defeito. Só horários e nome do app: nenhum texto.
+ */
+function oQueOLeitorViu(e) {
+  const elos = [
+    { nome: "Leitor rodando", ok: !!e.servicoEmPe, valor: e.servicoEmPe ? "sim" : "não",
+      dica: "O Android não está rodando o leitor. Desligue e religue a leitura de tela do Copiloto+ na acessibilidade." },
+    { nome: "Viu o app de corrida", ok: !!e.ultimoEvento,
+      valor: e.ultimoEvento ? `${haQuanto(e.ultimoEvento)}${e.ultimoPacote ? " · " + nomeDoApp(e.ultimoPacote) : ""}` : "nunca",
+      dica: "Abra a Uber ou a 99 com o leitor ligado. Se continuar \"nunca\", o Android não está entregando a tela ao leitor." },
+    { nome: "Achou a oferta na tela", ok: !!e.ultimoCartao, valor: haQuanto(e.ultimoCartao),
+      dica: "Viu o app mas não reconheceu a oferta. Ligue o Diagnóstico abaixo, receba umas ofertas e me mande a captura." },
+    { nome: "Leu valor, km e tempo", ok: !!e.ultimaOferta, valor: haQuanto(e.ultimaOferta),
+      dica: "Achou a oferta mas não leu os números. Ligue o Diagnóstico abaixo e me mande a captura." },
+    { nome: "Mostrou o selo", ok: !!e.ultimoSelo, valor: haQuanto(e.ultimoSelo),
+      dica: "Leu a oferta mas não desenhou o selo: confira a permissão de desenhar sobre outros aplicativos." },
+  ];
+  const quebra = elos.find((x) => !x.ok);
+  return el("div", { class: "leitor-viu" },
+    el("h3", { class: "leitor-viu__titulo" }, "O que o leitor viu"),
+    el("ul", { class: "leitor-viu__lista" },
+      ...elos.map((x) => el("li", { class: "leitor-viu__elo" + (x.ok ? " leitor-viu__elo--ok" : "") },
+        el("span", {}, (x.ok ? "✓ " : "✗ ") + x.nome),
+        el("span", { class: "leitor-viu__valor" }, x.valor)))),
+    el("p", { class: "campo__ajuda" }, quebra ? quebra.dica : "A corrente inteira funcionou pelo menos uma vez."),
+  );
 }
 
 /**

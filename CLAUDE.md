@@ -60,6 +60,13 @@ Atualize no fim de cada sessão de trabalho.
   das ofertas da faixa horária (mín. 12), caindo em `semaforoManual` enquanto não há amostra;
   `manual` = sempre `semaforoManual` ({pisoHora, idealHora, otimoHora, pisoKm}). Editável em
   Ajustes › Semáforo › "Como classifica".
+- Leitura: `SemaforoService.colher()` varre TODAS as janelas (`getWindows()`, precisa de
+  `flagRetrieveInteractiveWindows`) e fica com a de app de corrida que tem cartão — a oferta
+  pode vir em janela flutuante sobre Waze/Maps. Sem janelas, cai na janela ativa.
+- Marcas de vida (só horário + pacote, nunca texto, sempre ligadas): `Diagnostico.marcar*`
+  → `estado()` devolve servicoEmPe/ultimoEvento/ultimoCartao/ultimaOferta/ultimoSelo.
+  Ajustes › Semáforo › "O que o leitor viu" mostra onde a corrente para.
+- `semaforo.iniciar()` reenvia `ligar(true)` ao Android: a config manda na flag nativa.
 
 ### Plano do dia (meta repartida pelos turnos)
 - `rotina.metas[dia]` = meta bruta do dia (sem ela, vale `metaIdeal` dos Ajustes); bloco "Rodar"

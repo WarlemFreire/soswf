@@ -128,8 +128,13 @@ public class SemaforoService extends AccessibilityService {
         if (evento == null) return;
 
         CharSequence pacote = evento.getPackageName();
-        if (!appDeCorrida(pacote)) return;
+        // Janela flutuante de outro app mudou: o pacote do evento pode ser o do
+        // sistema, mas a oferta pode estar numa das janelas. Olha as janelas.
+        boolean mudouJanelas = evento.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED;
+        if (!mudouJanelas && !appDeCorrida(pacote)) return;
+        if (!mudouJanelas) Diagnostico.marcarEvento(this, pacote.toString());
         if (!Pisos.ler(this).ligado) return;
+        if (pacote == null) pacote = "";
 
         // Sem janela de cegueira por tempo. Se ele recusa uma e a proxima entra
         // em meio segundo, a proxima tem de ser lida -- quem evita repintar a
@@ -142,15 +147,10 @@ public class SemaforoService extends AccessibilityService {
      * terceira, e assim por diante.
      */
     private void olhar(String pacote, boolean podeRetentar) {
-        AccessibilityNodeInfo raiz = getRootInActiveWindow();
-        if (raiz == null) return;
-
-        Colheita colheita = new Colheita();
-        try {
-            varrer(raiz, colheita, 0);
-        } finally {
-            raiz.recycle();
-        }
+        Colheita colheita = colher();
+        if (colheita == null) return;
+        final String deOnde = colheita.pacote != null ? colheita.pacote : pacote;
+        if (colheita.cartao != null) Diagnostico.marcar(this, Diagnostico.K_ULT_CARTAO);
 
         // O cartao quando existe; a tela inteira como ultimo recurso, porque um
         // layout que nao separa o cartao ainda e melhor lido do que nao lido.
@@ -158,10 +158,12 @@ public class SemaforoService extends AccessibilityService {
         Oferta oferta = Oferta.ler(doCartao);
 
         Diagnostico.guardar(
-                this, pacote,
+                this, deOnde,
                 String.join("\n", colheita.tudo),
                 colheita.cartao == null ? "" : String.join("\n", colheita.cartao),
                 oferta != null);
+
+        if (oferta != null) Diagnostico.marcar(this, Diagnostico.K_ULT_OFERTA);
 
         if (oferta == null) {
             // O cartao pode estar no meio do desenho. Uma segunda olhada resolve.
@@ -199,6 +201,7 @@ public class SemaforoService extends AccessibilityService {
         // MINIMO_CORRIDAS do lado JavaScript. Repetido aqui so para o rotulo.
         int faltam = Math.max(0, 12 - pisos.amostra);
         sobreposicao.mostrar(oferta, veredito, area, faltam);
+        Diagnostico.marcar(this, Diagnostico.K_ULT_SELO);
 
         // Grava SEMPRE, inclusive sem veredito. Era aqui que o recurso se
         // mordia: a faixa vinha das corridas lancadas a mao, que quem usa
@@ -207,8 +210,53 @@ public class SemaforoService extends AccessibilityService {
         SemaforoPlugin.avisarOferta(oferta, veredito, pisos.periodo, area);
     }
 
+    /**
+     * Le as janelas que pertencem a um app de corrida, de cima para baixo, e
+     * fica com a primeira que tem cartao de oferta.
+     *
+     * POR QUE TODAS AS JANELAS. getRootInActiveWindow devolve so a janela em
+     * foco. Com o Waze ou o Maps na frente, a oferta da Uber chega numa janela
+     * flutuante por cima -- e o servico lia o mapa, nao achava nada e ficava
+     * mudo. Sem janelas (Android antigo, ou sem a flag), cai na janela ativa.
+     */
+    private Colheita colher() {
+        List<AccessibilityNodeInfo> raizes = new ArrayList<>();
+        try {
+            List<android.view.accessibility.AccessibilityWindowInfo> janelas = getWindows();
+            for (android.view.accessibility.AccessibilityWindowInfo janela : janelas) {
+                AccessibilityNodeInfo r = janela.getRoot();
+                if (r == null) continue;
+                if (appDeCorrida(r.getPackageName())) raizes.add(r);
+                else r.recycle();
+            }
+        } catch (RuntimeException semJanelas) { /* cai na janela ativa */ }
+        if (raizes.isEmpty()) {
+            AccessibilityNodeInfo ativa = getRootInActiveWindow();
+            if (ativa == null) return null;
+            if (!appDeCorrida(ativa.getPackageName())) {
+                ativa.recycle();
+                return null;
+            }
+            raizes.add(ativa);
+        }
+
+        Colheita melhor = null;
+        for (AccessibilityNodeInfo raiz : raizes) {
+            Colheita c = new Colheita();
+            try {
+                c.pacote = raiz.getPackageName() == null ? null : raiz.getPackageName().toString();
+                varrer(raiz, c, 0);
+            } finally {
+                raiz.recycle();
+            }
+            if (melhor == null || (melhor.cartao == null && c.cartao != null)) melhor = c;
+        }
+        return melhor;
+    }
+
     /** O texto da tela, e o menor pedaco dela que parece um cartao de oferta. */
     private static final class Colheita {
+        String pacote = null;
         final List<String> tudo = new ArrayList<>();
         /** O cartao: menor subarvore com dinheiro E distancia. */
         List<String> cartao = null;

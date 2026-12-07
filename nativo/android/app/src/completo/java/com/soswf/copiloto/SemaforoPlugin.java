@@ -77,6 +77,12 @@ public class SemaforoPlugin extends Plugin {
         r.put("ligado", pisos.ligado);
         r.put("temPisos", pisos.temFaixaDeHora());
         r.put("amostra", pisos.amostra);
+        r.put("servicoEmPe", SemaforoService.emPe());
+        r.put("ultimoEvento", Diagnostico.vida(getContext(), Diagnostico.K_ULT_EVENTO));
+        r.put("ultimoPacote", Diagnostico.vidaPacote(getContext()));
+        r.put("ultimoCartao", Diagnostico.vida(getContext(), Diagnostico.K_ULT_CARTAO));
+        r.put("ultimaOferta", Diagnostico.vida(getContext(), Diagnostico.K_ULT_OFERTA));
+        r.put("ultimoSelo", Diagnostico.vida(getContext(), Diagnostico.K_ULT_SELO));
         chamada.resolve(r);
     }
 

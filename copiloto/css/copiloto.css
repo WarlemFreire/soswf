@@ -1698,3 +1698,11 @@ button { cursor: pointer; border: 0; background: none; }
 .agenda__numeros b { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rotina__cobra summary { cursor: pointer; font-size: 16px; font-weight: 700; padding: 8px 0; }
 .rotina__cobra[open] summary { margin-bottom: 8px; }
+
+/* Semáforo: a corrente do leitor, elo por elo */
+.leitor-viu { margin: 12px 0; padding: 10px 12px; border-radius: 12px; background: var(--superficie-2, rgba(255,255,255,.04)); }
+.leitor-viu__titulo { font-size: .95rem; margin: 0 0 6px; }
+.leitor-viu__lista { list-style: none; margin: 0; padding: 0; }
+.leitor-viu__elo { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; color: var(--alerta, #f5a524); font-size: .9rem; }
+.leitor-viu__elo--ok { color: inherit; }
+.leitor-viu__valor { opacity: .8; text-align: right; }
