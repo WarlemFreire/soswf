@@ -74,7 +74,7 @@ Atualize no fim de cada sessão de trabalho.
 - `js/plano-dia.js` (puro): `planoDoDia` reparte a meta pelo R$/h histórico de cada hora
   (`js/taxas-hora.js`, com mínimo de 1 h por hora e 3 h no geral); `acompanhar` compara caixa
   real × esperado e redistribui o que falta; `avisosParaAgendar` gera os marcos de hoje e amanhã.
-- Aba Rotina = agenda (teste.52+): 7 botões de dia em cima, o dia aberto embaixo, blocos em
+- Aba Rotina (teste.54+): LER por padrão = tabela Hora|Bloco|Meta(+R$/h)|Caixa, sem botões; "✏️ Editar" liga `editando` e mostra a agenda (teste.52+): 7 botões de dia em cima, o dia aberto embaixo, blocos em
   sequência com −/+ de 15 min que empurram os seguintes (`rotina.mudarDuracao`, `deslocarDia`,
   `acrescentar`, `removerBloco`, `descerBloco`). Grade e linha do tempo de arrastar foram
   removidas (usuário achou "horrível de programar"). Toque no bloco = tipo e meta (histórico/à mão).

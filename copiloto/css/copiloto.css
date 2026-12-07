@@ -1706,3 +1706,19 @@ button { cursor: pointer; border: 0; background: none; }
 .leitor-viu__elo { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; color: var(--alerta, #f5a524); font-size: .9rem; }
 .leitor-viu__elo--ok { color: inherit; }
 .leitor-viu__valor { opacity: .8; text-align: right; }
+
+/* Rotina: o dia para ler */
+.plano-cab { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 0 4px; }
+.plano-cab__rotulo { display: block; font-size: .8rem; opacity: .7; }
+.plano-cab__meta { font-size: 2rem; line-height: 1.1; }
+.plano-cab__lado { display: flex; flex-direction: column; align-items: flex-end; font-size: .85rem; opacity: .85; }
+.plano-tab { width: 100%; border-collapse: collapse; margin: 8px 0; font-variant-numeric: tabular-nums; }
+.plano-tab th { font-size: .75rem; font-weight: 600; opacity: .6; text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--borda, rgba(127,127,127,.25)); }
+.plano-tab td { padding: 8px 6px; vertical-align: top; }
+.plano-tab td small { display: block; font-size: .75rem; opacity: .65; }
+.plano-tab__num { text-align: right !important; white-space: nowrap; }
+.plano-tab__turno td { border-bottom: 1px solid var(--borda, rgba(127,127,127,.15)); }
+.plano-tab__turno td:first-child { border-left: 3px solid var(--primaria, #2bd9a0); }
+.plano-tab__hora { white-space: nowrap; font-weight: 600; }
+.plano-tab__pausa td { padding: 4px 6px; font-size: .82rem; opacity: .7; border-bottom: 1px solid var(--borda, rgba(127,127,127,.15)); }
+.agenda__texto small { display: block; font-size: .75rem; opacity: .7; font-weight: 400; }

@@ -22,6 +22,9 @@ const PASSO = 15;
 let raizAtual = null;
 let taxas = { porHora: [], padrao: 0, medida: false };
 let diaAberto = null;
+// Ler e configurar são telas diferentes: lendo, o dia é uma tabela sem botão
+// nenhum; editando, aparecem os − e + e as ações.
+let editando = false;
 
 export async function montarRotina(raiz) {
   raizAtual = raiz;
@@ -93,6 +96,7 @@ function seletorDeDias(rotina) {
         "aria-pressed": String(d.id === diaAberto),
         onClick: () => {
           diaAberto = d.id;
+          editando = false;
           vibrar(8);
           desenhar();
         },
@@ -137,6 +141,11 @@ function editorDoDia(rotina, dia) {
   const plano = planoDe(rotina, dia.id);
   const propria = rotina.metas?.[dia.id] != null;
 
+  if (!editando) {
+    caixa.append(...leituraDoDia(dia, blocos, plano, resumo, propria).filter(Boolean));
+    return caixa;
+  }
+
   // Meta do dia e começo do dia: as duas alavancas grandes, em cima.
   caixa.append(
     linhaStepper("Meta do dia", reais(plano.meta),
@@ -167,6 +176,7 @@ function editorDoDia(rotina, dia) {
   caixa.append(lista);
 
   caixa.append(
+    el("p", { class: "agenda__nota" }, "Toque num bloco para trocar o tipo, a meta, remover ou descer. O − e + mudam a duração e empurram o resto."),
     el("div", { class: "agenda__acoes" },
       el("button", { type: "button", class: "botao botao--secundario", onClick: () => acrescentar(dia, "trabalho", 240) }, "🚕 + Turno"),
       el("button", { type: "button", class: "botao botao--secundario", onClick: () => acrescentar(dia, "descanso", 30) }, "☕ + Pausa")),
@@ -182,8 +192,69 @@ function editorDoDia(rotina, dia) {
         },
       }, "Marcar folga"),
     ),
+    el("button", {
+      type: "button",
+      class: "botao botao--primario agenda__largo",
+      onClick: () => { editando = false; vibrar(8); desenhar(); },
+    }, "Pronto"),
   );
   return caixa;
+}
+
+/**
+ * O dia para LER: meta grande, uma linha por bloco, sem botão no meio. Cada
+ * turno mostra três números — meta, caixa ao fim, R$/h — em colunas fixas,
+ * para o olho correr de cima a baixo. Pausa é uma linha fina.
+ */
+function leituraDoDia(dia, blocos, plano, resumo, propria) {
+  const porId = new Map(plano.itens.map((i) => [i.id, i]));
+  const linhas = [];
+  let anterior = null;
+  for (const b of blocos) {
+    if (anterior && b.inicio > anterior.fim) {
+      linhas.push(el("tr", { class: "plano-tab__pausa" },
+        el("td", {}, `${hora(anterior.fim)}`), el("td", { colspan: "3" }, `livre · ${R.formatarDuracao(b.inicio - anterior.fim)}`)));
+    }
+    const tipo = R.tipoDe(b.tipo);
+    const dur = R.formatarDuracao(b.fim - b.inicio);
+    const i = porId.get(b.id);
+    if (i) {
+      linhas.push(el("tr", { class: "plano-tab__turno" },
+        el("td", { class: "plano-tab__hora" }, hora(b.inicio), el("small", {}, hora(b.fim))),
+        el("td", {}, el("strong", {}, `Turno ${i.numero}`), el("small", {}, dur)),
+        el("td", { class: "plano-tab__num" }, el("strong", {}, reais(i.meta)), el("small", {}, `${Math.round(i.exigeHora)}/h`)),
+        el("td", { class: "plano-tab__num" }, el("strong", {}, reais(i.caixaFim)))));
+    } else {
+      linhas.push(el("tr", { class: "plano-tab__pausa" },
+        el("td", {}, hora(b.inicio)),
+        el("td", { colspan: "3" }, `${tipo.icone} ${tipo.nome} · ${dur}`)));
+    }
+    anterior = b;
+  }
+
+  return [
+    el("div", { class: "plano-cab" },
+      el("div", {},
+        el("span", { class: "plano-cab__rotulo" }, propria ? "Meta do dia" : "Meta do dia (Ajustes)"),
+        el("strong", { class: "plano-cab__meta" }, reais(plano.meta))),
+      el("div", { class: "plano-cab__lado" },
+        el("span", {}, `${R.formatarDuracao(resumo.trabalho)} rodando`),
+        el("span", {}, `${R.formatarDuracao(resumo.pausa)} de pausa`))),
+    el("p", { class: "agenda__nota" },
+      `Precisa de ${reaisHora(plano.exigeHora)} em média.` +
+      (taxas.medida && plano.previsto > 0 ? ` No seu ritmo de sempre, este dia dá ${reais(plano.previsto)}.` : "")),
+    plano.excesso > 0
+      ? el("p", { class: "agenda__nota agenda__nota--alerta" }, `As metas digitadas nos turnos passam ${reais(plano.excesso)} da meta do dia.`)
+      : null,
+    el("table", { class: "plano-tab" },
+      el("thead", {}, el("tr", {},
+        el("th", {}, "Hora"), el("th", {}, "Bloco"), el("th", { class: "plano-tab__num" }, "Meta"), el("th", { class: "plano-tab__num" }, "Caixa"))),
+      el("tbody", {}, ...linhas)),
+    el("p", { class: "agenda__nota" }, "Meta = quanto fazer no turno (e R$/h que isso pede). Caixa = quanto ter no bolso ao fim dele."),
+    el("div", { class: "agenda__acoes" },
+      el("button", { type: "button", class: "botao botao--primario", onClick: () => { editando = true; vibrar(8); desenhar(); } }, "✏️ Editar"),
+      el("button", { type: "button", class: "botao botao--secundario", onClick: () => copiarDia(dia) }, "Copiar para…")),
+  ];
 }
 
 function linhaStepper(rotulo, valor, menos, mais) {
@@ -229,17 +300,13 @@ function itemDaAgenda(dia, blocos, bloco, item) {
     },
       el("span", { class: "agenda__hora" }, hora(bloco.inicio), el("small", {}, hora(bloco.fim))),
       el("span", { class: "agenda__texto" },
-        el("strong", {}, `${tipo.icone} ${rodar ? `Turno ${item?.numero ?? ""}` : tipo.nome}`))),
+        el("strong", {}, `${tipo.icone} ${rodar ? `Turno ${item?.numero ?? ""}` : tipo.nome}`),
+        rodar && item ? el("small", {}, `meta ${reais(item.meta)}${item.manual ? " (sua)" : ""}`) : null)),
     el("div", { class: "agenda__duracao" },
       el("button", { type: "button", class: "stepper stepper--mini", onClick: () => mudar(-PASSO), "aria-label": "15 minutos a menos" }, "−"),
       el("span", {}, R.formatarDuracao(duracao)),
       el("button", { type: "button", class: "stepper stepper--mini", onClick: () => mudar(PASSO), "aria-label": "15 minutos a mais" }, "+")),
-    rodar && item
-      ? el("div", { class: "agenda__numeros" },
-          el("span", {}, el("small", {}, item.manual ? "meta (sua)" : "meta"), el("b", {}, reais(item.meta))),
-          el("span", {}, el("small", {}, "caixa ao fim"), el("b", {}, reais(item.caixaFim))),
-          el("span", {}, el("small", {}, "exige"), el("b", {}, reaisHora(item.exigeHora))))
-      : null);
+  );
 }
 
 async function gravarMeta(dia, valor) {
