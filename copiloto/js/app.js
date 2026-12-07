@@ -1,6 +1,7 @@
 // app.js — inicializacao, tema, navegacao e o lembrete de pausa longa.
 
-import { carregarConfig, cfg } from "./config.js";
+import { carregarConfig, cfg, salvarConfig } from "./config.js";
+import { rotinaModelo } from "./rotina.js";
 import * as store from "./store.js";
 import { trocarTela } from "./ui.js";
 import { iniciarNavegacao, ligarTelas, empilharTela } from "./navegacao.js";
@@ -27,8 +28,31 @@ const TELAS = {
   config: () => montarConfig(document.getElementById("tela-config")),
 };
 
+/**
+ * O plano combinado (16 h, R$ 500, 9h–3h, todos os dias) entra uma vez só.
+ * O que já estava na rotina fica guardado em `rotinaAnterior`, e o toast
+ * permite voltar.
+ */
+async function aplicarPlanoCombinado() {
+  if (cfg("planoCombinadoAplicado")) return;
+  const anterior = cfg("rotina");
+  await salvarConfig("rotinaAnterior", anterior ?? null);
+  await salvarConfig("rotina", rotinaModelo());
+  await salvarConfig("planoCombinadoAplicado", true);
+  setTimeout(() => mostrarToast({
+    titulo: "Plano combinado na Rotina",
+    detalhe: "16 h por dia, R$ 500, das 9h às 3h. Ajuste na aba Rotina.",
+    duracao: 9000,
+    aoDesfazer: async () => {
+      await salvarConfig("rotina", anterior ?? null);
+      store.notificar();
+    },
+  }), 1200);
+}
+
 async function iniciar() {
   await carregarConfig();
+  await aplicarPlanoCombinado();
   aplicarTema();
   document.addEventListener("copiloto:tema", aplicarTema);
   // O tema automatico vira sozinho às 18h sem precisar recarregar.

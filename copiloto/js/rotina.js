@@ -455,3 +455,104 @@ export function formatarDuracao(min) {
   if (!h) return `${m}min`;
   return m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`;
 }
+
+/* ------------------------------------------------- edição em sequência */
+//
+// A rotina se edita como uma agenda: cada bloco tem uma duração, e mexer nela
+// empurra (ou puxa) tudo o que vem depois. É assim que se pensa um dia de rua
+// -- "4 h rodando, 1 h de almoço, mais 4 h" -- e não em horários soltos que
+// precisam ser casados um a um.
+
+const PASSO_EDICAO = 15;
+
+function emOrdem(blocos) {
+  return [...blocos].sort((a, b) => a.inicio - b.inicio);
+}
+
+function cabeNoDia(blocos) {
+  return blocos.every((b) => b.inicio >= 0 && b.fim <= LIMITE_BLOCO && b.fim > b.inicio);
+}
+
+/** Muda a duração de um bloco; os que vêm depois andam junto. */
+export function mudarDuracao(blocos, id, delta) {
+  const alvo = blocos.find((b) => b.id === id);
+  if (!alvo) return blocos;
+  const novaDuracao = alvo.fim - alvo.inicio + delta;
+  if (novaDuracao < PASSO_EDICAO) return blocos;
+  const saida = blocos.map((b) => {
+    if (b.id === id) return { ...b, fim: b.fim + delta };
+    if (b.inicio >= alvo.fim) return { ...b, inicio: b.inicio + delta, fim: b.fim + delta };
+    return b;
+  });
+  return cabeNoDia(saida) ? emOrdem(saida) : blocos;
+}
+
+/** Move o dia inteiro: começar mais cedo ou mais tarde, mesma sequência. */
+export function deslocarDia(blocos, delta) {
+  const saida = blocos.map((b) => ({ ...b, inicio: b.inicio + delta, fim: b.fim + delta }));
+  return cabeNoDia(saida) ? emOrdem(saida) : blocos;
+}
+
+/** Põe um bloco no fim do dia (ou às 9h num dia vazio). */
+export function acrescentar(blocos, tipo, minutos, { id = `b${Date.now()}`, inicioVazio = 9 * 60 } = {}) {
+  const ordem = emOrdem(blocos);
+  const inicio = ordem.length ? ordem[ordem.length - 1].fim : inicioVazio;
+  const novo = { id, tipo, inicio, fim: inicio + minutos };
+  const saida = [...ordem, novo];
+  return cabeNoDia(saida) ? saida : blocos;
+}
+
+/** Tira um bloco e puxa os seguintes para fechar o buraco. */
+export function removerBloco(blocos, id) {
+  const alvo = blocos.find((b) => b.id === id);
+  if (!alvo) return blocos;
+  const duracao = alvo.fim - alvo.inicio;
+  return emOrdem(
+    blocos
+      .filter((b) => b.id !== id)
+      .map((b) => (b.inicio >= alvo.fim ? { ...b, inicio: b.inicio - duracao, fim: b.fim - duracao } : b))
+  );
+}
+
+/** Troca um bloco de lugar com o seguinte, mantendo o intervalo entre eles. */
+export function descerBloco(blocos, id) {
+  const ordem = emOrdem(blocos);
+  const i = ordem.findIndex((b) => b.id === id);
+  if (i < 0 || i === ordem.length - 1) return blocos;
+  const a = ordem[i];
+  const b = ordem[i + 1];
+  const vao = b.inicio - a.fim;
+  const novoB = { ...b, inicio: a.inicio, fim: a.inicio + (b.fim - b.inicio) };
+  const novoA = { ...a, inicio: novoB.fim + vao, fim: novoB.fim + vao + (a.fim - a.inicio) };
+  ordem[i] = novoB;
+  ordem[i + 1] = novoA;
+  return ordem;
+}
+
+/**
+ * O dia combinado: 16 h de volante das 9h às 3h, em 4 turnos, com almoço,
+ * abastecimento e jantar. Meta de R$ 500 brutos. Tudo editável depois.
+ */
+export const META_MODELO = 500;
+export function diaModelo(prefixo = "m") {
+  const h = (x, m = 0) => x * 60 + m;
+  return [
+    { id: `${prefixo}1`, tipo: "trabalho", inicio: h(9), fim: h(13) },
+    { id: `${prefixo}2`, tipo: "alimentacao", inicio: h(13), fim: h(14) },
+    { id: `${prefixo}3`, tipo: "trabalho", inicio: h(14), fim: h(18) },
+    { id: `${prefixo}4`, tipo: "descanso", inicio: h(18), fim: h(18, 30) },
+    { id: `${prefixo}5`, tipo: "trabalho", inicio: h(18, 30), fim: h(21, 30) },
+    { id: `${prefixo}6`, tipo: "alimentacao", inicio: h(21, 30), fim: h(22) },
+    { id: `${prefixo}7`, tipo: "trabalho", inicio: h(22), fim: h(27) },
+  ];
+}
+
+export function rotinaModelo() {
+  const rotina = rotinaVazia();
+  rotina.metas = {};
+  for (const d of DIAS) {
+    rotina.dias[d.id] = diaModelo(`${d.id}-m`);
+    rotina.metas[d.id] = META_MODELO;
+  }
+  return rotina;
+}

@@ -315,4 +315,57 @@ teste("dentro do plano, a jornada aberta não muda nada", () => {
   assert.equal(R.horaDeParar(r, em(0, 18, 0), { desde: em(0, 15, 0) }), 1, "termina 01:00");
 });
 
+/* -------------------------------------------------- edição em sequência */
+
+const dia3 = () => [
+  { id: "a", tipo: "trabalho", inicio: h(9), fim: h(13) },
+  { id: "b", tipo: "alimentacao", inicio: h(13), fim: h(14) },
+  { id: "c", tipo: "trabalho", inicio: h(14), fim: h(18) },
+];
+
+teste("aumentar a duração empurra os blocos seguintes", () => {
+  const r = R.mudarDuracao(dia3(), "a", 30);
+  assert.deepEqual(r.map((b) => [b.inicio, b.fim]), [[h(9), h(13, 30)], [h(13, 30), h(14, 30)], [h(14, 30), h(18, 30)]]);
+});
+
+teste("duração não fica abaixo de 15 min nem passa do limite do dia", () => {
+  assert.deepEqual(R.mudarDuracao(dia3(), "b", -60), dia3());
+  assert.deepEqual(R.mudarDuracao(dia3(), "c", h(30)), dia3());
+});
+
+teste("deslocar move o dia inteiro", () => {
+  const r = R.deslocarDia(dia3(), -60);
+  assert.equal(r[0].inicio, h(8));
+  assert.equal(r[2].fim, h(17));
+  assert.deepEqual(R.deslocarDia(dia3(), -h(10)), dia3(), "não começa antes da meia-noite");
+});
+
+teste("acrescentar põe no fim, ou às 9h num dia vazio", () => {
+  const r = R.acrescentar(dia3(), "descanso", 30, { id: "d" });
+  assert.deepEqual([r.at(-1).inicio, r.at(-1).fim], [h(18), h(18, 30)]);
+  const v = R.acrescentar([], "trabalho", 240, { id: "x" });
+  assert.deepEqual([v[0].inicio, v[0].fim], [h(9), h(13)]);
+});
+
+teste("remover fecha o buraco", () => {
+  const r = R.removerBloco(dia3(), "b");
+  assert.deepEqual(r.map((b) => [b.id, b.inicio, b.fim]), [["a", h(9), h(13)], ["c", h(13), h(17)]]);
+});
+
+teste("descer troca com o seguinte e mantém a sequência", () => {
+  const r = R.descerBloco(dia3(), "a");
+  assert.deepEqual(r.map((b) => [b.id, b.inicio, b.fim]), [["b", h(9), h(10)], ["a", h(10), h(14)], ["c", h(14), h(18)]]);
+});
+
+teste("modelo combinado: 16 h de volante, R$ 500, todos os dias", () => {
+  const m = R.normalizar(R.rotinaModelo());
+  for (const d of R.DIAS) {
+    const r = R.resumoDoDia(m.dias[d.id]);
+    assert.equal(r.trabalho, 16 * 60);
+    assert.equal(r.pausa, 2 * 60);
+    assert.equal(m.metas[d.id], 500);
+    assert.equal(r.conflitos.length, 0);
+  }
+});
+
 if (!process.exitCode) console.log(`✓ ${passou} testes passaram`);
