@@ -204,6 +204,22 @@ public class SemaforoPlugin extends Plugin {
         chamada.resolve();
     }
 
+    /**
+     * Abre a tela "Informacoes do app" do Copiloto+. E nela, no menu dos tres
+     * pontos, que o Android 13+ esconde "Permitir configuracoes restritas":
+     * sem isso, app instalado fora da Play Store nao consegue ligar a leitura
+     * de tela.
+     */
+    @PluginMethod
+    public void abrirInfoDoApp(PluginCall chamada) {
+        Intent i = new Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + getContext().getPackageName()));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        chamada.resolve();
+    }
+
     /** Abre a tela do sistema onde ele autoriza desenhar sobre outros apps. */
     @PluginMethod
     public void abrirAjustesDeSobreposicao(PluginCall chamada) {

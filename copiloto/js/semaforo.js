@@ -75,6 +75,13 @@ export async function abrirAcessibilidade() {
   return true;
 }
 
+/** Informações do app: onde mora "Permitir configurações restritas". */
+export async function abrirInfoDoApp() {
+  if (!disponivel() || !plugin().abrirInfoDoApp) return false;
+  await plugin().abrirInfoDoApp();
+  return true;
+}
+
 /** Leva ele à tela do Android que autoriza desenhar sobre outros apps. */
 export async function abrirSobreposicao() {
   if (!disponivel()) return false;

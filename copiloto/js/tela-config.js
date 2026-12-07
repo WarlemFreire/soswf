@@ -367,7 +367,19 @@ function secaoSemaforo() {
           "Falta autorizar a leitura de tela",
           "Abrir acessibilidade",
           () => semaforo.abrirAcessibilidade()
-        )
+        ),
+        // Android 13+ bloqueia a leitura de tela de app instalado fora da Play
+        // Store ("configuração restrita"). O desbloqueio fica escondido no
+        // menu ⋮ das informações do app; sem este passo ele não consegue ligar.
+        el("details", { class: "leitor-viu", open: true },
+          el("summary", {}, "Não deixa ligar (opção cinza / \"configuração restrita\")?"),
+          el("ol", { class: "campo__ajuda" },
+            el("li", {}, "Toque em Abrir acessibilidade e tente ligar o Copiloto+ uma vez (vai ser bloqueado)."),
+            el("li", {}, "Toque em Abrir informações do app, abaixo."),
+            el("li", {}, "Lá, nos três pontinhos ⋮ no canto de cima, escolha \"Permitir configurações restritas\"."),
+            el("li", {}, "Volte, toque em Abrir acessibilidade e ligue o Copiloto+.")),
+          el("button", { type: "button", class: "botao botao--secundario", onClick: () => semaforo.abrirInfoDoApp() },
+            "Abrir informações do app"))
       );
     }
     if (!e.podeSobrepor) {
