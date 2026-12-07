@@ -11,7 +11,10 @@
     ele, todo no marcado como "nao importante para acessibilidade" fica de fora
     da arvore, e aplicativo moderno marca assim boa parte do texto. Era por
     isso que o cartao era lido uma vez sim e duas nao.
-  - packageNames limita ao que interessa. com.app99.driver e o 99 Motorista;
+  - SEM packageNames (teste.58): com a lista, eventos de janela que nao vem
+    do pacote do app (janela nova, sobreposicao) podiam nao chegar, e a oferta
+    da 99 nao era vista. O filtro agora e no codigo (appDeCorrida), e o texto
+    de app que nao e de corrida continua sem ser lido. Antes: packageNames limitava ao que interessa. com.app99.driver e o 99 Motorista;
     com.taxis99 e o app de PASSAGEIRO da 99, e era o unico da 99 que estava aqui,
     entao oferta da 99 nunca chegava ao servico. Sem isso o servico receberia evento de
     banco, mensagem e tudo mais, e ele nao tem nada que ver isso.
@@ -32,5 +35,4 @@
     android:canRetrieveWindowContent="true"
     android:description="@string/semaforo_descricao"
     android:notificationTimeout="100"
-    android:packageNames="com.ubercab,com.ubercab.driver,com.app99.driver,com.taxis99,com.taxis99.driver,sinet.startup.inDriver,sinet.startup.inDriver.driver"
     android:settingsActivity="com.soswf.copiloto.MainActivity" />

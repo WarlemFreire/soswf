@@ -92,6 +92,7 @@ public class SemaforoService extends AccessibilityService {
     private String ultimaAssinatura = "";
     private long ultimoVeredito = 0;
     private boolean retentativaAgendada = false;
+    private long ultimaTrocaDeJanela = 0;
 
     @Override
     protected void onServiceConnected() {
@@ -138,6 +139,13 @@ public class SemaforoService extends AccessibilityService {
         // sistema, mas a oferta pode estar numa das janelas. Olha as janelas.
         boolean mudouJanelas = evento.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED;
         if (!mudouJanelas && !appDeCorrida(pacote)) return;
+        // Sem packageNames no XML, toda troca de janela do celular chega aqui.
+        // Uma olhada a cada 250 ms basta; o resto e descartado.
+        if (mudouJanelas) {
+            long agoraJ = System.currentTimeMillis();
+            if (agoraJ - ultimaTrocaDeJanela < 250) return;
+            ultimaTrocaDeJanela = agoraJ;
+        }
         if (!mudouJanelas) Diagnostico.marcarEvento(this, pacote.toString());
         if (!Pisos.ler(this).ligado) return;
         if (pacote == null) pacote = "";
@@ -228,24 +236,44 @@ public class SemaforoService extends AccessibilityService {
      */
     private Colheita colher() {
         List<AccessibilityNodeInfo> raizes = new ArrayList<>();
+        // Mapa das janelas, para o diagnostico: tipo, app e tamanho. Sem texto
+        // nenhum de app que nao e de corrida.
+        StringBuilder mapa = new StringBuilder();
+        boolean temCorrida = false;
         try {
             List<android.view.accessibility.AccessibilityWindowInfo> janelas = getWindows();
             for (android.view.accessibility.AccessibilityWindowInfo janela : janelas) {
                 AccessibilityNodeInfo r = janela.getRoot();
+                CharSequence dono = r == null ? null : r.getPackageName();
+                if (mapa.length() > 0) mapa.append(" ; ");
+                mapa.append(tipoDaJanela(janela.getType())).append(':')
+                        .append(dono == null ? "sem-raiz" : dono)
+                        .append(":filhos=").append(r == null ? 0 : r.getChildCount())
+                        .append(janela.isActive() ? ":ativa" : "")
+                        .append(janela.isFocused() ? ":foco" : "");
+                if (appDeCorrida(dono)) temCorrida = true;
                 if (r == null) continue;
-                if (appDeCorrida(r.getPackageName())) raizes.add(r);
+                // A bolha flutuante da 99 (3 nos, sem texto) fica sempre na
+                // tela: nao e oferta e so atrapalhava a escolha da janela.
+                if (appDeCorrida(dono) && !ehBolha(r)) raizes.add(r);
                 else r.recycle();
             }
         } catch (RuntimeException semJanelas) { /* cai na janela ativa */ }
         if (raizes.isEmpty()) {
             AccessibilityNodeInfo ativa = getRootInActiveWindow();
-            if (ativa == null) return null;
-            if (!appDeCorrida(ativa.getPackageName())) {
-                ativa.recycle();
-                return null;
+            if (ativa != null && appDeCorrida(ativa.getPackageName()) && !ehBolha(ativa)) {
+                raizes.add(ativa);
+            } else {
+                if (ativa != null) ativa.recycle();
+                // Nenhuma janela de corrida com conteudo. Com o diagnostico
+                // ligado, registra o mapa: e o que mostra ONDE a oferta esta.
+                if (!Diagnostico.ligado(this) || !temCorrida) return null;
+                Colheita vazia = new Colheita();
+                vazia.estruturaPronta = "nenhuma janela de corrida com conteudo · " + mapa;
+                return vazia;
             }
-            raizes.add(ativa);
         }
+        final String mapaFinal = mapa.toString();
 
         Colheita melhor = null;
         List<Colheita> todas = new ArrayList<>();
@@ -261,8 +289,8 @@ public class SemaforoService extends AccessibilityService {
             if (c.cartao != null && (melhor == null || melhor.cartao == null)) melhor = c;
             todas.add(c);
         }
-        if (melhor != null) return melhor;
-        if (todas.size() == 1) return todas.get(0);
+        if (melhor != null) { melhor.mapa = mapaFinal; return melhor; }
+        if (todas.size() == 1) { todas.get(0).mapa = mapaFinal; return todas.get(0); }
 
         // Nenhuma janela tem cartao: junta o texto de TODAS. Antes ficava so a
         // primeira -- e se ela era a vazia, a oferta das outras sumia da leitura
@@ -280,6 +308,11 @@ public class SemaforoService extends AccessibilityService {
         }
         junta.janelas = todas.size();
         junta.estruturaPronta = est.toString();
+        junta.mapa = mapaFinal;
+        // O app e o da janela com mais texto, nao o da primeira.
+        Colheita maior = todas.get(0);
+        for (Colheita c : todas) if (c.tudo.size() > maior.tudo.size()) maior = c;
+        junta.pacote = maior.pacote;
         return junta;
     }
 
@@ -296,8 +329,14 @@ public class SemaforoService extends AccessibilityService {
         final java.util.Map<String, Integer> classes = new java.util.TreeMap<>();
 
         String estruturaPronta = null;
+        String mapa = "";
 
         String estrutura() {
+            String base = estruturaBase();
+            return mapa.isEmpty() ? base : base + " · janelas: " + mapa;
+        }
+
+        String estruturaBase() {
             if (estruturaPronta != null) return estruturaPronta;
             StringBuilder b = new StringBuilder("janelas=").append(janelas).append(" nos=").append(nos);
             for (java.util.Map.Entry<String, Integer> e : classes.entrySet()) {
@@ -371,6 +410,31 @@ public class SemaforoService extends AccessibilityService {
     public void onDestroy() {
         if (emExecucao == this) emExecucao = null;
         super.onDestroy();
+    }
+
+    /** A bolha flutuante: arvore minuscula sem texto nenhum. */
+    private static boolean ehBolha(AccessibilityNodeInfo raiz) {
+        if (raiz.getText() != null && raiz.getText().length() > 0) return false;
+        if (raiz.getChildCount() > 2) return false;
+        for (int i = 0; i < raiz.getChildCount(); i++) {
+            AccessibilityNodeInfo f = raiz.getChild(i);
+            if (f == null) continue;
+            boolean pequeno = f.getChildCount() <= 1 && (f.getText() == null || f.getText().length() == 0);
+            f.recycle();
+            if (!pequeno) return false;
+        }
+        return true;
+    }
+
+    private static String tipoDaJanela(int tipo) {
+        switch (tipo) {
+            case android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION: return "app";
+            case android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM: return "sistema";
+            case android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD: return "teclado";
+            case android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY: return "sobreposicao";
+            case android.view.accessibility.AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER: return "divisor";
+            default: return "tipo" + tipo;
+        }
     }
 
     private static boolean appDeCorrida(CharSequence pacote) {

@@ -142,13 +142,21 @@ public final class Diagnostico {
             item.put("tela", cortar(telaInteira));
             item.put("cartao", cortar(cartao));
             item.put("estrutura", estrutura == null ? "" : estrutura);
-            item.put("interessante", interessante(telaInteira, cartao, leu));
+            boolean mudouJanelas = false;
+            if (lista.length() > 0 && estrutura != null) {
+                // A tela mudou de forma (janela nova, cartao aberto): e o momento
+                // em que a oferta chega. A navegacao muda so os numeros.
+                String antes = lista.getJSONObject(0).optString("estrutura").replaceAll("\\d+", "#");
+                mudouJanelas = !antes.equals(estrutura.replaceAll("\\d+", "#"));
+            }
+            item.put("interessante", mudouJanelas || interessante(telaInteira, cartao, leu));
 
             // Mesma tela da ultima captura (mapa parado, tela vazia repetida): nao repete.
             if (lista.length() > 0) {
                 JSONObject ultima = lista.getJSONObject(0);
                 if (ultima.optString("tela").equals(item.optString("tela"))
-                        && ultima.optString("cartao").equals(item.optString("cartao"))) return;
+                        && ultima.optString("cartao").equals(item.optString("cartao"))
+                        && ultima.optString("estrutura").equals(item.optString("estrutura"))) return;
             }
 
             java.util.List<Object> todas = new java.util.ArrayList<>();
