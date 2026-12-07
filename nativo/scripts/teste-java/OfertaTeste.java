@@ -26,6 +26,20 @@ public class OfertaTeste {
         checar(perto(real.minutos, 15), "\"10 minutos\" conta (era o bug: lia so 5 min)");
         checar(Oferta.julgar(real, pisos) == Oferta.Veredito.RECUSAR, "R$ 29/h abaixo do piso de R$ 32/h: RECUSAR");
 
+        // Cartao da 99 (print do motorista; enderecos trocados). Varios "R$": a
+        // corrida, o R$/km, a recompensa e o bonus. Vale o da corrida.
+        Oferta da99 = Oferta.ler(List.of("Dinheiro", "Prioritário", "R$80,40", "2,2x", "R$3,51/km",
+                "R$3,30", "da recompensa combinada", "R$4,12", "por corrida longa incl.",
+                "4,76", "86 corridas", "Perfil Essencial",
+                "4 min (1,8 km)", "Rua A, Bairro B", "54 min (21,2 km)", "Rua C, 10, Bairro D", "Aceitar"));
+        checar(da99 != null, "cartao da 99 e lido");
+        checar(da99 != null && perto(da99.valor, 80.40), "99: valor 80,40 (leu " + (da99 == null ? "-" : da99.valor) + ")");
+        checar(da99 != null && perto(da99.km, 23.0), "99: km 1,8 + 21,2 (leu " + (da99 == null ? "-" : da99.km) + ")");
+        checar(da99 != null && perto(da99.minutos, 58), "99: 4 + 54 min (leu " + (da99 == null ? "-" : da99.minutos) + ")");
+        // Tudo num no so (alguns apps juntam o cartao num contentDescription).
+        Oferta junto = Oferta.ler(List.of("R$80,40 2,2x R$3,51/km R$3,30 da recompensa combinada 4 min (1,8 km) Rua A 54 min (21,2 km) Rua C Aceitar"));
+        checar(junto != null && perto(junto.valor, 80.40) && perto(junto.km, 23.0), "99 num no so");
+
         Oferta boa = Oferta.ler(List.of("R$ 25,00", "3 min (0,8 km)", "12 min (6,1 km)", "Aceitar"));
         checar(Oferta.julgar(boa, pisos) == Oferta.Veredito.OTIMA, "R$ 100/h: OTIMA");
         Oferta media = Oferta.ler(List.of("R$ 14,00", "6 min (1,9 km)", "15 min (5,0 km)", "Aceitar"));
