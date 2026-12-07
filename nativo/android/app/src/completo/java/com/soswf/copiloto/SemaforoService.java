@@ -58,6 +58,12 @@ public class SemaforoService extends AccessibilityService {
      * ainda estar desenhando. Uma segunda olhada resolve, e e barata.
      */
     private static final long RETENTAR_MS = 180;
+    /**
+     * Olhadas extras depois da primeira, em ms. App que monta a tela de
+     * acessibilidade com atraso (Flutter, Compose) entrega o cartao vazio no
+     * primeiro evento e cheio meio segundo depois.
+     */
+    private static final long[] RETENTATIVAS_MS = { RETENTAR_MS, 600, 1500 };
 
     /** A mesma oferta redesenhada nao e informacao nova. */
     private static final long MESMA_OFERTA_MS = 25000;
@@ -139,14 +145,14 @@ public class SemaforoService extends AccessibilityService {
         // Sem janela de cegueira por tempo. Se ele recusa uma e a proxima entra
         // em meio segundo, a proxima tem de ser lida -- quem evita repintar a
         // mesma oferta e a assinatura dela, nao o relogio.
-        olhar(pacote.toString(), true);
+        olhar(pacote.toString(), 0);
     }
 
     /**
-     * Uma olhada na tela. `podeRetentar` evita que a segunda olhada agende uma
+     * Uma olhada na tela. `tentativa` conta as olhadas extras (RETENTATIVAS_MS) para nao virar uma
      * terceira, e assim por diante.
      */
-    private void olhar(String pacote, boolean podeRetentar) {
+    private void olhar(String pacote, int tentativa) {
         Colheita colheita = colher();
         if (colheita == null) return;
         final String deOnde = colheita.pacote != null ? colheita.pacote : pacote;
@@ -168,12 +174,12 @@ public class SemaforoService extends AccessibilityService {
 
         if (oferta == null) {
             // O cartao pode estar no meio do desenho. Uma segunda olhada resolve.
-            if (podeRetentar && !retentativaAgendada) {
+            if (tentativa < RETENTATIVAS_MS.length && !retentativaAgendada) {
                 retentativaAgendada = true;
                 mao.postDelayed(() -> {
                     retentativaAgendada = false;
-                    olhar(pacote, false);
-                }, RETENTAR_MS);
+                    olhar(pacote, tentativa + 1);
+                }, RETENTATIVAS_MS[tentativa] - (tentativa == 0 ? 0 : RETENTATIVAS_MS[tentativa - 1]));
             }
             return;
         }
@@ -242,6 +248,7 @@ public class SemaforoService extends AccessibilityService {
         }
 
         Colheita melhor = null;
+        List<Colheita> todas = new ArrayList<>();
         for (AccessibilityNodeInfo raiz : raizes) {
             Colheita c = new Colheita();
             try {
@@ -251,9 +258,29 @@ public class SemaforoService extends AccessibilityService {
                 raiz.recycle();
             }
             c.janelas = raizes.size();
-            if (melhor == null || (melhor.cartao == null && c.cartao != null)) melhor = c;
+            if (c.cartao != null && (melhor == null || melhor.cartao == null)) melhor = c;
+            todas.add(c);
         }
-        return melhor;
+        if (melhor != null) return melhor;
+        if (todas.size() == 1) return todas.get(0);
+
+        // Nenhuma janela tem cartao: junta o texto de TODAS. Antes ficava so a
+        // primeira -- e se ela era a vazia, a oferta das outras sumia da leitura
+        // e do diagnostico.
+        Colheita junta = new Colheita();
+        StringBuilder est = new StringBuilder();
+        for (int i = 0; i < todas.size(); i++) {
+            Colheita c = todas.get(i);
+            if (junta.pacote == null) junta.pacote = c.pacote;
+            junta.tudo.add("— janela " + (i + 1) + " —");
+            junta.tudo.addAll(c.tudo);
+            junta.nos += c.nos;
+            if (est.length() > 0) est.append(" | ");
+            est.append("j").append(i + 1).append(": ").append(c.estrutura());
+        }
+        junta.janelas = todas.size();
+        junta.estruturaPronta = est.toString();
+        return junta;
     }
 
     /** O texto da tela, e o menor pedaco dela que parece um cartao de oferta. */
@@ -268,7 +295,10 @@ public class SemaforoService extends AccessibilityService {
         /** Classes dos nos, contadas. Sem texto: so o tipo de cada pedaco da tela. */
         final java.util.Map<String, Integer> classes = new java.util.TreeMap<>();
 
+        String estruturaPronta = null;
+
         String estrutura() {
+            if (estruturaPronta != null) return estruturaPronta;
             StringBuilder b = new StringBuilder("janelas=").append(janelas).append(" nos=").append(nos);
             for (java.util.Map.Entry<String, Integer> e : classes.entrySet()) {
                 b.append(' ').append(e.getKey()).append('x').append(e.getValue());
