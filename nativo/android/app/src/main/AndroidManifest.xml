@@ -61,6 +61,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Depois de reiniciar o celular, avisa que a jornada continua aberta. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Avisos do plano do dia na hora certa (pausa, fim de turno). Sem elas o
+         alarme vira inexato e o Android pode atrasar alguns minutos. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- "Buscar atualizacoes" instala o APK novo por cima, mantendo os dados.
          O motorista libera uma vez em "instalar apps desconhecidos". -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

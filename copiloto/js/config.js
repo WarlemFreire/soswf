@@ -98,6 +98,9 @@ export const CONFIG_PADRAO = {
   // só o usuário concede na tela do Android, e ligar sozinho um recurso que lê
   // a tela de outro aplicativo seria errado, mesmo sendo o aparelho dele.
   semaforoLigado: false,
+  // Avisos do plano do dia no celular (só no aplicativo): começo das pausas,
+  // fim de cada turno com o caixa real, e meta do dia batida.
+  avisosPlano: true,
   // De onde vêm os cortes do semáforo. "auto": medidos nas ofertas dele por
   // faixa horária; enquanto a faixa não tem amostra, valem os manuais abaixo.
   // "manual": sempre os valores abaixo, em qualquer horário.

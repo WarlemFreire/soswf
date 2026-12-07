@@ -84,6 +84,16 @@ public class JornadaPlugin extends Plugin {
         e.escala = escala;
         e.salvar(getContext());
         JornadaVigia.verificar(getContext());
+        PlanoAvisos.verificarMeta(getContext(), JornadaEstado.ler(getContext()));
+        chamada.resolve();
+    }
+
+    /** Os marcos do plano do dia (pausas e fins de turno), para avisar com o app fechado. */
+    @PluginMethod
+    public void agendarPlano(PluginCall chamada) {
+        JSObject d = chamada.getData();
+        org.json.JSONArray marcos = d.optJSONArray("marcos");
+        PlanoAvisos.salvar(getContext(), marcos, d.optDouble("metaDia", 0), d.optString("chave", ""));
         chamada.resolve();
     }
 

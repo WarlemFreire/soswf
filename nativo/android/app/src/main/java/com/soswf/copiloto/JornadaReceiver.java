@@ -13,6 +13,7 @@ public class JornadaReceiver extends BroadcastReceiver {
     static final String ALARME = "com.soswf.copiloto.JORNADA_ALARME";
     static final String SIM = "com.soswf.copiloto.JORNADA_SIM";
     static final String MOSTRAR_DE_NOVO = "com.soswf.copiloto.JORNADA_MOSTRAR";
+    static final String PLANO_ALARME = "com.soswf.copiloto.PLANO_ALARME";
 
     @Override
     public void onReceive(Context contexto, Intent intent) {
@@ -37,11 +38,17 @@ public class JornadaReceiver extends BroadcastReceiver {
                 if (e.aberta) JornadaVigia.mostrar(contexto, e);
                 break;
             }
+            case PLANO_ALARME:
+                PlanoAvisos.disparar(contexto);
+                break;
             case Intent.ACTION_BOOT_COMPLETED:
                 JornadaVigia.avisarReinicio(contexto, false);
+                // Alarmes somem no reinicio; o plano guardado volta a valer.
+                PlanoAvisos.agendar(contexto);
                 break;
             case Intent.ACTION_MY_PACKAGE_REPLACED:
                 JornadaVigia.avisarReinicio(contexto, true);
+                PlanoAvisos.agendar(contexto);
                 break;
             default:
                 break;

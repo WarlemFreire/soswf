@@ -4,6 +4,8 @@
 import { el, limpar, abrirFolha, chips } from "./ui.js";
 import * as M from "./metrics.js";
 import * as R from "./rotina.js";
+import * as P from "./plano-dia.js";
+import * as TX from "./taxas-hora.js";
 import * as FX from "./faixas.js";
 import * as store from "./store.js";
 import { cfg, configAtual, salvarConfig, MOTIVOS_PAUSA, PLATAFORMAS } from "./config.js";
@@ -126,6 +128,11 @@ function cartaoDoPlano() {
   } else {
     recado = `Deveria estar rodando há ${R.formatarDuracao(e.agora - e.inicio)}.`;
   }
+  const hoje = planoDeHoje();
+  if (hoje && !e.terminou) {
+    recado += ` Meta R$ ${M.formatarReais(hoje.plano.meta, { comCentavos: false })} em ${hoje.plano.itens.length} ` +
+      `turno${hoje.plano.itens.length > 1 ? "s" : ""} (R$ ${hoje.plano.exigeHora.toFixed(2).replace(".", ",")}/h).`;
+  }
 
   return el(
     "div",
@@ -138,6 +145,96 @@ function cartaoDoPlano() {
     ),
     el("p", { class: "plano__recado" }, recado)
   );
+}
+
+/**
+ * O plano do dia com dinheiro: o turno em que ele está, quanto deveria ter no
+ * caixa agora, e quanto o que falta exige por hora de volante. A meta de cada
+ * turno vem da rotina (plano-dia.js); o atraso é redistribuído pelo que sobra.
+ */
+let lendoTaxas = false;
+
+export function planoDeHoje(agora = Date.now()) {
+  const bruta = cfg("rotina");
+  if (!bruta) return null;
+  const rotina = R.normalizar(bruta);
+  const jornada = store.jornadaAtiva();
+  const vig = R.planoVigente(rotina, agora, { desde: jornada?.horaInicio });
+  if (!vig.blocos.some(R.ehTrabalho)) return null;
+  const meta = P.metaDoDia(rotina, vig.dia, Number(cfg("metaIdeal")) || 0);
+  if (!(meta > 0)) return null;
+
+  const taxas = TX.taxasEmCache();
+  if (!taxas && !lendoTaxas) {
+    lendoTaxas = true;
+    TX.lerTaxas().then(() => store.notificar()).catch(() => {}).finally(() => (lendoTaxas = false));
+  }
+  const plano = P.planoDoDia(vig.blocos, { meta, taxaPorHora: taxas?.porHora ?? [], taxaPadrao: taxas?.padrao ?? 0 });
+  return { vig, plano, acomp: P.acompanhar(plano, { agora: vig.agora, caixa: store.saldoDoDia() }) };
+}
+
+function cartaoDoTurno() {
+  const hoje = planoDeHoje();
+  if (!hoje) return null;
+  const { plano, acomp: a } = hoje;
+  const reais = (v) => `R$ ${M.formatarReais(v, { comCentavos: false })}`;
+  const porHora = (v) => `R$ ${v.toFixed(2).replace(".", ",")}/h`;
+  const numero = (rotulo, valor, classe = "") => el("span", {}, el("small", {}, rotulo), el("b", { class: classe }, valor));
+
+  if (a.batida) {
+    return el("div", { class: "plano plano--batida" },
+      el("div", { class: "plano__linha" },
+        el("span", { class: "plano__rotulo" }, "Meta do dia batida"),
+        el("strong", { class: "plano__faixa" }, `${reais(a.caixa)} de ${reais(a.meta)}`)),
+      el("p", { class: "plano__recado" }, "🎯 Pode encerrar a jornada."));
+  }
+
+  let titulo;
+  let faixa;
+  if (a.atual) {
+    titulo = `Turno ${a.atual.numero} de ${plano.itens.length}`;
+    faixa = `${R.formatarMinutos(a.atual.inicio)} → ${R.formatarMinutos(a.atual.fim)}`;
+  } else if (a.pausaAtual) {
+    const tipo = R.tipoDe(a.pausaAtual.tipo);
+    titulo = `${tipo.icone} ${tipo.nome}`;
+    faixa = `até ${R.formatarMinutos(a.pausaAtual.fim)}`;
+  } else if (a.antes) {
+    titulo = "Antes do primeiro turno";
+    faixa = `começa ${R.formatarMinutos(plano.itens[0].inicio)}`;
+  } else if (a.terminou) {
+    titulo = "Plano do dia terminou";
+    faixa = `faltaram ${reais(a.falta)}`;
+  } else {
+    titulo = "Entre turnos";
+    faixa = a.proximo ? `próximo ${R.formatarMinutos(a.proximo.inicio)}` : "";
+  }
+
+  const dif = a.diferenca;
+  const difTexto = `${dif >= 0 ? "+" : "−"}${reais(Math.abs(dif))}`;
+  const recados = [];
+  if (a.exigeHora != null) {
+    recados.push(`Faltam ${reais(a.falta)} em ${R.formatarDuracao(a.minutosRestantes)} de volante → ${porHora(a.exigeHora)}.`);
+  }
+  if (a.atualAjustado) {
+    recados.push(`Até ${R.formatarMinutos(a.atual.fim)}: chegar a ${reais(a.atualAjustado.caixaFim)} no caixa.`);
+  } else if (a.proximo) {
+    const prox = a.ajustados.find((x) => x.id === a.proximo.id);
+    if (prox) recados.push(`Turno ${a.proximo.numero} (${R.formatarMinutos(a.proximo.inicio)}): meta ${reais(prox.meta)}.`);
+  }
+  if (a.proximaPausa && !a.pausaAtual) {
+    const tipo = R.tipoDe(a.proximaPausa.tipo);
+    recados.push(`Próxima pausa: ${R.formatarMinutos(a.proximaPausa.inicio)} ${tipo.icone} ${tipo.nome.toLowerCase()} (${R.formatarDuracao(a.proximaPausa.minutos)}).`);
+  }
+
+  return el("div", { class: "plano" },
+    el("div", { class: "plano__linha" },
+      el("span", { class: "plano__rotulo" }, `${titulo} · meta ${reais(a.meta)}`),
+      el("strong", { class: "plano__faixa" }, faixa)),
+    el("div", { class: "plano__numeros" },
+      numero("caixa", reais(a.caixa)),
+      numero("deveria ter", reais(a.esperado)),
+      numero(dif >= 0 ? "adiantado" : "atrasado", difTexto, dif >= 0 ? "plano__adiantado" : "plano__atrasado")),
+    ...recados.map((t) => el("p", { class: "plano__recado" }, t)));
 }
 
 /** Uma linha só, no rodapé da jornada ativa: quanto do plano já foi. */
@@ -301,6 +398,8 @@ function painelAtivo() {
 
   if (dirigindo) {
     raiz.append(el("div", { class: "metricas metricas--reduzida" }, tileHora(m)));
+    const turno = cartaoDoTurno();
+    if (turno) raiz.append(turno);
     raiz.append(blocoAcoes(pausa, true));
     return raiz;
   }
@@ -309,6 +408,8 @@ function painelAtivo() {
   raiz.append(medidorKm(m, config));
   raiz.append(blocoAceite());
   raiz.append(barraMeta(m));
+  const turno = cartaoDoTurno();
+  if (turno) raiz.append(turno);
   raiz.append(linhaProjecao(m));
   raiz.append(blocoAcoes(pausa, false));
   raiz.append(rodapeDados(m, config));

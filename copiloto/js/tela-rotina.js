@@ -7,40 +7,21 @@
 import { el, limpar, abrirFolha, chips } from "./ui.js";
 import { cfg, salvarConfig } from "./config.js";
 import * as store from "./store.js";
-import * as A from "./analise.js";
 import * as R from "./rotina.js";
 import * as M from "./metrics.js";
-import { db } from "./db.js";
+import { lerTaxas } from "./taxas-hora.js";
+import * as P from "./plano-dia.js";
 import { vibrar, mostrarToast } from "./feedback.js";
 
 const PASSO = 15;
-/** Abaixo disso a hora do relógio tem histórico curto demais para virar taxa. */
-const MINIMO_PARA_TAXA_MS = 60 * 60 * 1000;
 
 let raizAtual = null;
 let taxas = { porHora: [], padrao: 0, medida: false };
 
 export async function montarRotina(raiz) {
   raizAtual = raiz;
-  taxas = await lerTaxas();
+  taxas = await lerTaxas({ forcar: true });
   desenhar();
-}
-
-async function lerTaxas() {
-  const jornadas = await db.todos("jornadas");
-  const registros = await db.todos("registros");
-  const horas = A.porHoraDosTrechos(jornadas, registros);
-
-  const porHora = horas.map((h) => (h.ms >= MINIMO_PARA_TAXA_MS ? h.reaisPorHora : null));
-  const valor = horas.reduce((s, h) => s + h.valor, 0);
-  const ms = horas.reduce((s, h) => s + h.ms, 0);
-  const geral = ms > 0 ? valor / (ms / M.HORA) : null;
-
-  return {
-    porHora,
-    padrao: geral && geral > 0 ? geral : cfg("faixaHora").ideal,
-    medida: geral != null && geral > 0,
-  };
 }
 
 function rotinaAtual() {
@@ -260,6 +241,7 @@ function abrirDia(dia) {
               : `${R.formatarDuracao(resumo.trabalho)} de volante · ${R.formatarDuracao(resumo.pausa)} fora dele · ` +
                 `${R.formatarMinutos(resumo.inicio)} → ${R.formatarMinutos(resumo.fim)}`
           ),
+          resumo.trabalho > 0 ? blocoPlanoDoDia(dia, blocos, pintar) : null,
           // A dica fica ANTES da linha do tempo: depois dela ficaria no fim de
           // um rolar de várias telas, onde ninguém que precisa dela vai olhar.
           el("p", { class: "dia__dica" }, "Arraste o bloco para mover, as pontas para esticar, o vazio para criar. Toque para trocar o tipo."),
@@ -294,6 +276,153 @@ function abrirDia(dia) {
     ],
   });
   return folha;
+}
+
+/* ------------------------------------------------------ plano do dia */
+
+const reais = (v) => `R$ ${M.formatarReais(v, { comCentavos: false })}`;
+const reaisHora = (v) => `R$ ${v.toFixed(2).replace(".", ",")}/h`;
+
+function metaPadrao() {
+  return Number(cfg("metaIdeal")) || 0;
+}
+
+/**
+ * A meta do dia e a divisão dela pelos blocos de rodar. Tudo aqui é variável:
+ * a meta do dia é dele, a meta de cada bloco é calculada pelo histórico e pode
+ * ser trocada à mão.
+ */
+function blocoPlanoDoDia(dia, blocos, pintar) {
+  const rotina = rotinaAtual();
+  const propria = rotina.metas?.[dia.id] != null;
+  const meta = P.metaDoDia(rotina, dia.id, metaPadrao());
+  const plano = P.planoDoDia(blocos, { meta, taxaPorHora: taxas.porHora, taxaPadrao: taxas.padrao });
+
+  const gravarMeta = async (valor) => {
+    const r = rotinaAtual();
+    const metas = { ...(r.metas || {}) };
+    if (valor == null) delete metas[dia.id];
+    else metas[dia.id] = Math.max(0, valor);
+    r.metas = metas;
+    await salvar(r);
+    vibrar(8);
+    pintar();
+  };
+
+  const linhas = [];
+  const eventos = [
+    ...plano.itens.map((i) => ({ inicio: i.inicio, turno: i })),
+    ...plano.pausas.map((p) => ({ inicio: p.inicio, pausa: p })),
+  ].sort((a, b) => a.inicio - b.inicio);
+
+  for (const ev of eventos) {
+    if (ev.turno) {
+      const i = ev.turno;
+      const historico = i.minutos > 0 ? i.previsto / (i.minutos / 60) : 0;
+      linhas.push(
+        el("button", {
+          type: "button",
+          class: "plano-dia__turno",
+          onClick: () => editarMetaDoBloco(dia, i, pintar),
+        },
+          el("span", { class: "plano-dia__cabeca" },
+            el("strong", {}, `🚕 Turno ${i.numero}`),
+            el("span", {}, `${R.formatarMinutos(i.inicio)} → ${R.formatarMinutos(i.fim)} · ${R.formatarDuracao(i.minutos)}`)),
+          el("span", { class: "plano-dia__numeros" },
+            el("span", {}, el("small", {}, i.manual ? "meta (sua)" : "meta"), el("b", {}, reais(i.meta))),
+            el("span", {}, el("small", {}, "caixa ao fim"), el("b", {}, reais(i.caixaFim))),
+            el("span", {}, el("small", {}, "exige"), el("b", {}, reaisHora(i.exigeHora))),
+            el("span", {}, el("small", {}, "você faz"), el("b", {}, taxas.medida && historico > 0 ? reaisHora(historico) : "sem histórico")))
+        )
+      );
+    } else {
+      const p = ev.pausa;
+      const tipo = R.tipoDe(p.tipo);
+      linhas.push(
+        el("div", { class: "plano-dia__pausa" },
+          el("span", {}, `${tipo.icone} ${tipo.nome}`),
+          el("span", {}, `${R.formatarMinutos(p.inicio)} → ${R.formatarMinutos(p.fim)} · ${R.formatarDuracao(p.minutos)}`))
+      );
+    }
+  }
+
+  return el("section", { class: "plano-dia" },
+    el("div", { class: "campo" },
+      el("span", { class: "campo__rotulo" }, "Meta do dia (bruto)"),
+      el("div", { class: "campo__stepper" },
+        el("button", { type: "button", class: "stepper", onClick: () => gravarMeta(meta - 10), "aria-label": "Diminuir meta do dia" }, "−"),
+        el("span", { class: "campo__valor" }, reais(meta)),
+        el("button", { type: "button", class: "stepper", onClick: () => gravarMeta(meta + 10), "aria-label": "Aumentar meta do dia" }, "+"))),
+    el("p", { class: "folha__ajuda" },
+      propria
+        ? el("button", { type: "button", class: "botao botao--texto", onClick: () => gravarMeta(null) }, "Usar a meta ideal dos Ajustes")
+        : "Igual à meta ideal dos Ajustes. Mude aqui para ter uma meta só deste dia."),
+    el("p", { class: "folha__ajuda" },
+      `${reaisHora(plano.exigeHora)} em ${R.formatarDuracao(plano.minutos)} de volante. ` +
+      (plano.previsto > 0
+        ? taxas.medida
+          ? `No seu ritmo, este dia renderia ${reais(plano.previsto)}.`
+          : `Pela meta de R$/h dos Ajustes, renderia ${reais(plano.previsto)}.`
+        : "") +
+      (plano.excesso > 0 ? ` As metas que você digitou somam ${reais(plano.excesso)} acima da meta do dia.` : "")),
+    ...linhas,
+    el("p", { class: "folha__ajuda" },
+      taxas.medida
+        ? "A meta de cada turno segue o que você costuma fazer naquele horário. Toque num turno para pôr a meta à mão."
+        : "Sem histórico ainda: meta igual por hora. Toque num turno para pôr a meta à mão.")
+  );
+}
+
+function editarMetaDoBloco(dia, item, pintar) {
+  const blocoOriginal = rotinaAtual().dias[dia.id].find((b) => b.id === item.id);
+  if (!blocoOriginal) return;
+  let manual = blocoOriginal.meta != null;
+  let valor = manual ? blocoOriginal.meta : item.meta;
+
+  const corpo = el("div", {});
+  const pintarFolha = () => {
+    limpar(corpo);
+    corpo.append(
+      el("div", { class: "campo__opcoes" },
+        el("button", { type: "button", class: `chip ${!manual ? "chip--ativo" : ""}`.trim(), onClick: () => { manual = false; pintarFolha(); } }, "Automática"),
+        el("button", { type: "button", class: `chip ${manual ? "chip--ativo" : ""}`.trim(), onClick: () => { manual = true; pintarFolha(); } }, "À mão")),
+      manual
+        ? el("div", { class: "campo" },
+            el("span", { class: "campo__rotulo" }, "Meta do turno"),
+            el("div", { class: "campo__stepper" },
+              el("button", { type: "button", class: "stepper", onClick: () => { valor = Math.max(0, valor - 5); pintarFolha(); } }, "−"),
+              el("span", { class: "campo__valor" }, reais(valor)),
+              el("button", { type: "button", class: "stepper", onClick: () => { valor += 5; pintarFolha(); } }, "+")))
+        : el("p", { class: "folha__ajuda" }, `Calculada pelo seu histórico: ${reais(item.meta)}. Muda se a meta do dia ou os outros turnos mudarem.`),
+      manual
+        ? el("p", { class: "folha__ajuda" }, `${reaisHora(valor / (item.minutos / 60))} em ${R.formatarDuracao(item.minutos)}. Os outros turnos dividem o resto da meta do dia.`)
+        : null
+    );
+  };
+  pintarFolha();
+
+  const folha = abrirFolha({
+    titulo: `Turno ${item.numero} · ${R.formatarMinutos(item.inicio)} → ${R.formatarMinutos(item.fim)}`,
+    conteudo: corpo,
+    rodape: [
+      el("button", {
+        type: "button",
+        class: "botao botao--primario",
+        onClick: async () => {
+          const rotina = rotinaAtual();
+          rotina.dias[dia.id] = rotina.dias[dia.id].map((b) => {
+            if (b.id !== item.id) return b;
+            const { meta, ...sem } = b;
+            return manual ? { ...sem, meta: valor } : sem;
+          });
+          await salvar(rotina);
+          vibrar(20);
+          pintar();
+          folha.fechar();
+        },
+      }, "Salvar"),
+    ],
+  });
 }
 
 /** De que minuto a que minuto a linha do tempo desenha. */
@@ -613,7 +742,9 @@ function editarBloco(dia, bloco, tipoInicial, pintar) {
           onClick: async () => {
             const rotina = rotinaAtual();
             const lista = rotina.dias[dia.id].filter((b) => b.id !== bloco?.id);
-            lista.push({ id: bloco?.id || `${dia.id}-${Date.now()}`, ...valores });
+            // A meta manual do bloco sobrevive à edição do horário; trocar
+            // para pausa a descarta (normalizar só guarda meta em "Rodar").
+            lista.push({ ...(bloco || {}), id: bloco?.id || `${dia.id}-${Date.now()}`, ...valores });
             rotina.dias[dia.id] = lista;
             await salvar(rotina);
             vibrar(30);
@@ -695,6 +826,7 @@ function copiarDia(origem) {
             const modelo = rotina.dias[origem.id];
             for (const alvo of alvos) {
               rotina.dias[alvo] = modelo.map((b, i) => ({ ...b, id: `${alvo}-${Date.now()}-${i}` }));
+              if (rotina.metas?.[origem.id] != null) rotina.metas = { ...rotina.metas, [alvo]: rotina.metas[origem.id] };
             }
             await salvar(rotina);
             folha.fechar();

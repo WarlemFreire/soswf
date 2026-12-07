@@ -61,6 +61,21 @@ Atualize no fim de cada sessão de trabalho.
   `manual` = sempre `semaforoManual` ({pisoHora, idealHora, otimoHora, pisoKm}). Editável em
   Ajustes › Semáforo › "Como classifica".
 
+### Plano do dia (meta repartida pelos turnos)
+- `rotina.metas[dia]` = meta bruta do dia (sem ela, vale `metaIdeal` dos Ajustes); bloco "Rodar"
+  pode ter `meta` manual. `normalizar` preserva os dois.
+- `js/plano-dia.js` (puro): `planoDoDia` reparte a meta pelo R$/h histórico de cada hora
+  (`js/taxas-hora.js`, com mínimo de 1 h por hora e 3 h no geral); `acompanhar` compara caixa
+  real × esperado e redistribui o que falta; `avisosParaAgendar` gera os marcos de hoje e amanhã.
+- Rotina › dia: meta do dia + cartões por turno (meta, caixa ao fim, exige/h, você faz); toque
+  no turno = meta automática ou à mão. Tela principal: cartão do turno (caixa, deveria ter,
+  adiantado/atrasado, exige/h, próxima pausa, meta batida).
+- Nativo: `PlanoRegras` (puro, testado) + `PlanoAvisos` (alarme exato quando permitido, canal
+  `copiloto_plano`, IDs 7110/7111), `JornadaPlugin.agendarPlano`. Só avisa com jornada aberta.
+  Config `avisosPlano` (Ajustes › No carro).
+- Dados reais do backup (33 jornadas): R$/h com pausas ≈ manhã 38, tarde 40, noite 39, pico 48.
+  Usuário quer R$ 500 brutos/dia em 16 h de volante (9h–3h, 4 turnos, almoço/GNV/jantar).
+
 ## Versões e CI
 - versionCode = `github.run_number`; versionName `2.0.0`, `2.0.0-teste.N` (commit com
   `[publicar-teste]`), `2.0.0-dev.N`. Tags `copiloto-v…`; assets `copiloto-<sabor>-<versão>-b<N>.apk`.
@@ -72,7 +87,7 @@ Atualize no fim de cada sessão de trabalho.
 - Releases publicadas: teste.43, teste.44, **teste.49** (a mais recente).
 
 ## Testes
-- `./check.sh` → 289 testes JS + 41 Java (`nativo/scripts/testar-java.sh`, sem Android).
+- `copiloto/test/check.sh` → 304 testes JS + 54 Java (`nativo/scripts/testar-java.sh`, sem Android).
 - Simulação no emulador: jornada 6/6, semáforo 4/4 passando.
 
 ## Bugs já corrigidos (não regredir)

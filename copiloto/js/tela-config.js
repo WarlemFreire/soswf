@@ -151,6 +151,7 @@ export function montarConfig(raiz) {
         interruptor("Vibrar ao registrar", "vibrar"),
         interruptor("Ler resultados em voz alta", "tts"),
         interruptor("Modo dirigindo", "modoDirigindo"),
+        interruptor("Avisos do plano (pausas, fim de turno, meta)", "avisosPlano"),
         numero("Avisar pausa longa após", "alertaPausaMin", { passo: 5, sufixo: "min" }),
       ]),
     ]),

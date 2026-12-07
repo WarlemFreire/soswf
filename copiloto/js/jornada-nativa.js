@@ -15,11 +15,14 @@ import { mostrarToast, vibrar } from "./feedback.js";
 import { abrirRegistro } from "./tela-registro.js";
 import { abrirFechamento } from "./tela-fechamento.js";
 import { escolherPausa } from "./tela-agora.js";
+import * as P from "./plano-dia.js";
+import * as TX from "./taxas-hora.js";
 
 const REENVIO_MS = 5 * 60 * 1000;
 let ultimaAssinatura = null;
 let ultimoEnvio = 0;
 let pediuPermissao = false;
+let ultimosAvisos = null;
 
 function plugin() {
   return globalThis.Capacitor?.Plugins?.Jornada ?? null;
@@ -27,14 +30,21 @@ function plugin() {
 
 export function iniciar() {
   if (!nativo() || !plugin()) return;
-  store.assinar(() => sincronizar());
+  store.assinar(() => {
+    sincronizar();
+    sincronizarAvisos();
+  });
   // O tempo ativo o nativo conta sozinho; o reenvio periódico só corrige deriva.
-  setInterval(() => sincronizar(), 60 * 1000);
+  setInterval(() => {
+    sincronizar();
+    sincronizarAvisos();
+  }, 60 * 1000);
   plugin().addListener("pendencia", () => aplicarPendencias());
   globalThis.Capacitor?.Plugins?.App?.addListener?.("appStateChange", ({ isActive }) => {
     if (isActive) aplicarPendencias();
   });
   sincronizar(true);
+  sincronizarAvisos();
   aplicarPendencias();
 }
 
@@ -59,6 +69,30 @@ async function sincronizar(forcar = false) {
     try { await p.permissao(); } catch { /* sem permissão, o app segue igual */ }
   }
   try { await p.atualizar(retrato); } catch { /* nativo indisponível: nada a fazer */ }
+}
+
+/**
+ * Manda ao Android os horários do plano (pausas e fins de turno) para os avisos
+ * saírem com o app fechado. Só reenvia quando algo mudou.
+ */
+async function sincronizarAvisos() {
+  const p = plugin();
+  if (!p?.agendarPlano) return;
+  let carga = { marcos: [], metaDia: 0, chave: "" };
+  const rotina = cfg("rotina");
+  if (rotina && cfg("avisosPlano") !== false) {
+    const taxas = TX.taxasEmCache() ?? (await TX.lerTaxas().catch(() => null));
+    carga = P.avisosParaAgendar(rotina, Date.now(), {
+      desde: store.jornadaAtiva()?.horaInicio ?? null,
+      metaPadrao: Number(cfg("metaIdeal")) || 0,
+      taxaPorHora: taxas?.porHora ?? [],
+      taxaPadrao: taxas?.padrao ?? 0,
+    });
+  }
+  const assinatura = JSON.stringify(carga);
+  if (assinatura === ultimosAvisos) return;
+  ultimosAvisos = assinatura;
+  try { await p.agendarPlano(carga); } catch { /* nativo antigo sem o método */ }
 }
 
 async function aplicarPendencias() {

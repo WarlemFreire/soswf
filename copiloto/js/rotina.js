@@ -88,11 +88,25 @@ export function normalizar(rotina) {
         // anterior e fabricava conflito onde não havia.
         inicio: Math.max(0, Math.min(LIMITE_BLOCO, Math.round(Number(b.inicio) || 0))),
         fim: Math.round(Number(b.fim) || 0),
+        // Meta digitada à mão num bloco de rodar. Sem ela, o bloco recebe a
+        // parte da meta do dia que o histórico do horário justifica (plano-dia.js).
+        ...(tipoDe(b.tipo).id === "trabalho" && metaValida(b.meta) ? { meta: Number(b.meta) } : {}),
       }))
       .filter((b) => Number.isFinite(b.inicio) && b.fim > b.inicio && b.fim <= LIMITE_BLOCO)
       .sort((a, b) => a.inicio - b.inicio || a.fim - b.fim);
   }
+  // Meta de faturamento bruto de cada dia da semana. Ausente: vale a dos Ajustes.
+  const metas = {};
+  for (const dia of DIAS) {
+    const v = rotina?.metas?.[dia.id] ?? rotina?.metas?.[String(dia.id)];
+    if (metaValida(v)) metas[dia.id] = Number(v);
+  }
+  if (Object.keys(metas).length) saida.metas = metas;
   return saida;
+}
+
+function metaValida(v) {
+  return v != null && v !== "" && Number.isFinite(Number(v)) && Number(v) >= 0;
 }
 
 /** Pares que se sobrepõem — dois compromissos no mesmo minuto. */
