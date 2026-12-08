@@ -93,6 +93,7 @@ public class SemaforoService extends AccessibilityService {
     private long ultimoVeredito = 0;
     private boolean retentativaAgendada = false;
     private long ultimaTrocaDeJanela = 0;
+    private String ultimoMapaDeCorrida = "";
 
     @Override
     protected void onServiceConnected() {
@@ -239,6 +240,7 @@ public class SemaforoService extends AccessibilityService {
         // Mapa das janelas, para o diagnostico: tipo, app e tamanho. Sem texto
         // nenhum de app que nao e de corrida.
         StringBuilder mapa = new StringBuilder();
+        StringBuilder soCorrida = new StringBuilder();
         boolean temCorrida = false;
         try {
             List<android.view.accessibility.AccessibilityWindowInfo> janelas = getWindows();
@@ -251,7 +253,11 @@ public class SemaforoService extends AccessibilityService {
                         .append(":filhos=").append(r == null ? 0 : r.getChildCount())
                         .append(janela.isActive() ? ":ativa" : "")
                         .append(janela.isFocused() ? ":foco" : "");
-                if (appDeCorrida(dono)) temCorrida = true;
+                if (appDeCorrida(dono)) {
+                    temCorrida = true;
+                    soCorrida.append(janela.getType()).append(':').append(dono)
+                            .append(':').append(r == null ? 0 : r.getChildCount()).append(';');
+                }
                 if (r == null) continue;
                 // A bolha flutuante da 99 (3 nos, sem texto) fica sempre na
                 // tela: nao e oferta e so atrapalhava a escolha da janela.
@@ -268,6 +274,11 @@ public class SemaforoService extends AccessibilityService {
                 // Nenhuma janela de corrida com conteudo. Com o diagnostico
                 // ligado, registra o mapa: e o que mostra ONDE a oferta esta.
                 if (!Diagnostico.ligado(this) || !temCorrida) return null;
+                // So registra quando as janelas DE CORRIDA mudam. Trocar de
+                // WhatsApp para o launcher enchia as 40 vagas em um minuto.
+                String assinaturaCorrida = soCorrida.toString();
+                if (assinaturaCorrida.equals(ultimoMapaDeCorrida)) return null;
+                ultimoMapaDeCorrida = assinaturaCorrida;
                 Colheita vazia = new Colheita();
                 vazia.estruturaPronta = "nenhuma janela de corrida com conteudo · " + mapa;
                 return vazia;
