@@ -423,16 +423,33 @@ public class SemaforoService extends AccessibilityService {
         super.onDestroy();
     }
 
-    /** A bolha flutuante: arvore minuscula sem texto nenhum. */
+    /**
+     * A bolha flutuante: arvore minuscula (ate 5 nos) sem texto nenhum.
+     *
+     * Antes olhava so dois niveis, e o cartao da Uber por cima de outro app
+     * (raiz com 2 filhos, cada um um invólucro com 1 filho) passava por bolha
+     * e era jogado fora. Agora conta a arvore inteira.
+     */
     private static boolean ehBolha(AccessibilityNodeInfo raiz) {
-        if (raiz.getText() != null && raiz.getText().length() > 0) return false;
-        if (raiz.getChildCount() > 2) return false;
-        for (int i = 0; i < raiz.getChildCount(); i++) {
-            AccessibilityNodeInfo f = raiz.getChild(i);
+        int[] nos = { 0 };
+        return pequenaSemTexto(raiz, nos, 0);
+    }
+
+    private static boolean pequenaSemTexto(AccessibilityNodeInfo no, int[] nos, int profundidade) {
+        if (no == null) return true;
+        if (++nos[0] > 5 || profundidade > 6) return false;
+        if (no.getText() != null && no.getText().length() > 0) return false;
+        if (no.getContentDescription() != null && no.getContentDescription().length() > 0) return false;
+        for (int i = 0; i < no.getChildCount(); i++) {
+            AccessibilityNodeInfo f = no.getChild(i);
             if (f == null) continue;
-            boolean pequeno = f.getChildCount() <= 1 && (f.getText() == null || f.getText().length() == 0);
-            f.recycle();
-            if (!pequeno) return false;
+            boolean ok;
+            try {
+                ok = pequenaSemTexto(f, nos, profundidade + 1);
+            } finally {
+                f.recycle();
+            }
+            if (!ok) return false;
         }
         return true;
     }
