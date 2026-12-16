@@ -3,9 +3,9 @@
 // nao tem build step, entao nada de CDN.
 
 const DB_NAME = "copiloto";
-// 6 acrescentou `modelo`; 5 acrescentou `estrategias`; 4 acrescentou `trilha`; 3 acrescentou `orcamentos`; 2 acrescentou `ofertas`. A migracao e segura porque o onupgradeneeded abaixo
+// 7 acrescentou o prontuario do carro (`manutencao_*`); 6 acrescentou `modelo`; 5 acrescentou `estrategias`; 4 acrescentou `trilha`; 3 acrescentou `orcamentos`; 2 acrescentou `ofertas`. A migracao e segura porque o onupgradeneeded abaixo
 // pula store que ja existe: quem ja tem dados so ganha a store nova, vazia.
-const DB_VERSION = 6;
+const DB_VERSION = 7;
 
 // Stores das fases seguintes (custos, corridas, contextos) ja nascem aqui para
 // evitar uma migracao de schema quando a Fase 2 chegar.
@@ -30,6 +30,12 @@ const STORES = {
   // O que o app aprendeu, em numeros. UMA linha, de tamanho fixo: depois de dez
   // observacoes e depois de dez mil ela ocupa o mesmo espaco. Ver modelo.js.
   modelo: { keyPath: "chave" },
+  // Prontuario do carro: plano (o que fazer e a cada quanto), servicos feitos,
+  // sintomas relatados e leituras de odometro que nao vieram de jornada.
+  manutencao_plano: { keyPath: "id" },
+  manutencao_servicos: { keyPath: "id", indexes: [["data", "data"]] },
+  manutencao_sintomas: { keyPath: "id", indexes: [["data", "data"]] },
+  manutencao_leituras: { keyPath: "id" },
   config: { keyPath: "chave" },
 };
 

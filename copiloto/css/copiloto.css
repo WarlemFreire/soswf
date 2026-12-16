@@ -1722,3 +1722,54 @@ button { cursor: pointer; border: 0; background: none; }
 .plano-tab__hora { white-space: nowrap; font-weight: 600; }
 .plano-tab__pausa td { padding: 4px 6px; font-size: .82rem; opacity: .7; border-bottom: 1px solid var(--borda, rgba(127,127,127,.15)); }
 .agenda__texto small { display: block; font-size: .75rem; opacity: .7; font-weight: 400; }
+
+/* ------------------------------------------------------------- manutenção */
+
+.man-agora { margin: 14px 0 6px; border-color: var(--nivel-piso); }
+.man-agora--critico { border-color: var(--nivel-abaixo); border-width: 2px; }
+.man-agora__titulo { font-size: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--nivel-piso); }
+.man-agora--critico .man-agora__titulo { color: var(--nivel-abaixo); }
+.man-agora__lista { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: 16px; color: var(--tinta-suave); text-align: left; }
+.man-agora__linha--critico { color: var(--nivel-abaixo); font-weight: 700; }
+.man-agora__linha--vencido { color: var(--tinta); font-weight: 600; }
+
+.man { display: grid; gap: 18px; }
+.man__odo { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--fundo-cartao); }
+.man__odo-rotulo { font-size: 14px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--tinta-fraca); }
+.man__odo-valor { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.man__odo-fonte { font-size: 14px; color: var(--tinta-fraca); }
+.man__secao { display: grid; gap: 8px; }
+.man__secao .secao__titulo { margin: 0; }
+.man__lista { display: grid; gap: 6px; }
+.man__item {
+  display: grid; gap: 3px; width: 100%; text-align: left; color: inherit;
+  background: var(--fundo-cartao); border: 1px solid var(--linha); border-left-width: 5px;
+  border-radius: var(--raio); padding: 10px 12px; min-height: 56px;
+}
+.man__item-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.man__item-topo strong { font-size: 16px; }
+.man__item-texto { font-size: 15px; color: var(--tinta-suave); }
+.man__item-nota { font-size: 14px; color: var(--tinta-fraca); }
+.man__selo { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--tinta-fraca); white-space: nowrap; }
+.man__item--vencido, .man__item--critico { border-left-color: var(--nivel-abaixo); }
+.man__item--vencido .man__selo, .man__item--critico .man__selo { color: var(--nivel-abaixo); }
+.man__item--atencao, .man__item--pendente { border-left-color: var(--nivel-piso); }
+.man__item--atencao .man__selo, .man__item--pendente .man__selo { color: var(--nivel-piso); }
+.man__item--sem_historico { border-left-color: var(--linha); }
+.man__item--ok { border-left-color: var(--nivel-ideal); }
+.man__servico { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--linha); }
+.man__custo { font-variant-numeric: tabular-nums; color: var(--tinta-suave); }
+.man__acao { width: 100%; }
+.man__pe { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.man__campo, .man__texto {
+  width: 100%; font: inherit; font-size: 17px; color: var(--tinta);
+  background: var(--fundo-cartao); border: 1px solid var(--linha); border-radius: var(--raio); padding: 12px;
+}
+.man__texto { resize: vertical; }
+.man__aviso { padding: 10px 12px; border-radius: var(--raio); border: 1px solid var(--linha); font-size: 15px; display: grid; gap: 6px; }
+.man__aviso:empty { display: none; }
+.man__aviso--critico { border-color: var(--nivel-abaixo); color: var(--nivel-abaixo); }
+.man__cruz-titulo { margin: 4px 0 0; color: var(--tinta-suave); }
+.man__cruz { margin: 0; padding-left: 18px; color: var(--tinta-suave); display: grid; gap: 4px; }
+.chips--man { flex-wrap: wrap; }
+.chips--man .chip { padding: 10px 12px; font-size: 15px; }
