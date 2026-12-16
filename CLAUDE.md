@@ -87,6 +87,18 @@ Atualize no fim de cada sessão de trabalho.
 - Dados reais do backup (33 jornadas): R$/h com pausas ≈ manhã 38, tarde 40, noite 39, pico 48.
   Usuário quer R$ 500 brutos/dia em 16 h de volante (9h–3h, 4 turnos, almoço/GNV/jantar).
 
+### Manutenção do carro (prontuário)
+- `js/manutencao.js` (puro, testado): plano padrão (17 itens), vence por km OU meses (o que vier
+  antes); atenção ≤10% do km ou ≤30 dias; item sem intervalo = PENDENTE. Sistemas críticos
+  (freio, direção, pneus, suspensão, vazamento, temperatura) → "inspecione antes de rodar".
+  Todo sintoma é cruzado com o histórico (km desde o último serviço do sistema).
+- `js/prontuario.js`: stores `manutencao_plano/servicos/sintomas/leituras` (DB_VERSION 7).
+  Odômetro = maior leitura entre jornadas, leituras e serviços.
+- `js/tela-manutencao.js`: Ajustes › Manutenção do carro › Abrir prontuário; cartão na tela
+  Agora (parado: tudo vencido; rodando: só segurança). CSV no formato do app obd2
+  (`tipo,id,nome,data,km,intervalo_km,intervalo_meses,custo,local,obs,ref_km_app`).
+- Origem: pastilha dianteira direita caiu em 15/12/2026 com 9.856 km de uso; inspeção estava vencida.
+
 ## Versões e CI
 - versionCode = `github.run_number`; versionName `2.0.0`, `2.0.0-teste.N` (commit com
   `[publicar-teste]`), `2.0.0-dev.N`. Tags `copiloto-v…`; assets `copiloto-<sabor>-<versão>-b<N>.apk`.
@@ -113,6 +125,7 @@ Atualize no fim de cada sessão de trabalho.
   informações do app, "Permitir configurações restritas" para ligar a Acessibilidade.
 
 ## Pendências
+0. Usuário importar no prontuário os CSVs de manutenção (enviados no chat, fora do repo).
 1. Usuário testar a teste.49 no celular real: atualização pelo botão, notificação da jornada,
    semáforo lendo cartões reais da Uber e da 99 (nunca confirmado em aparelho real).
 2. Com aprovação, levar `claude/fusao-rota500` para `main` e publicar 2.0.0 estável.
