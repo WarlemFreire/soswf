@@ -12,6 +12,7 @@ import { abrirRegistro } from "./tela-registro.js";
 import { abrirFechamento } from "./tela-fechamento.js";
 import { abrirCusto } from "./tela-custo.js";
 import { Teclado } from "./keypad.js";
+import { cartaoManutencaoAgora } from "./tela-manutencao.js";
 
 const NOME_NIVEL = { abaixo: "abaixo", piso: "piso", ideal: "ideal", otimo: "ótimo" };
 
@@ -175,6 +176,7 @@ function painelParado() {
     "div",
     { class: "vazio" },
     el("div", { class: "vazio__marca" }, "Copiloto"),
+    cartaoManutencaoAgora(),
     cartaoDoPlano(),
     anteriores
       ? el(
@@ -298,6 +300,9 @@ function painelAtivo() {
 
   const raiz = el("div", { class: `agora ${pausa ? "agora--pausado" : ""}`.trim() });
   raiz.append(blocoSaldo(m, pausa));
+  // Rodando, só o que é de segurança: freio, direção, pneu, vazamento.
+  const seguranca = cartaoManutencaoAgora({ soCritico: true });
+  if (seguranca) raiz.append(seguranca);
 
   if (dirigindo) {
     raiz.append(el("div", { class: "metricas metricas--reduzida" }, tileHora(m)));

@@ -16,6 +16,7 @@ import { mostrarToast, vibrar, falar } from "./feedback.js";
 import { formatarDuracao, MINUTO } from "./metrics.js";
 import { nativo } from "./plataforma.js";
 import * as semaforo from "./semaforo.js";
+import * as prontuario from "./prontuario.js";
 
 const TELAS = {
   agora: () => {},
@@ -37,6 +38,10 @@ async function iniciar() {
   montarTopbar(document.getElementById("topbar"));
   document.addEventListener("copiloto:config", atualizarTopbar);
   await store.carregarJornadaAberta();
+  // O prontuário vence pelo odômetro das jornadas: fechar uma jornada (ou
+  // qualquer mudança no store) recalcula, sem segurar a abertura do app.
+  prontuario.carregar().catch((erro) => console.warn("prontuário:", erro.message));
+  store.assinar(() => prontuario.recarregarEmBreve());
   // Depois da jornada: o semáforo precisa da referência de aceite já carregada
   // para mandar cortes verdadeiros, e não zeros, ao serviço.
   if (cfg("semaforoLigado")) semaforo.iniciar();

@@ -123,7 +123,7 @@ function cartaoOrcamento(orcamentos, repintar) {
  *
  * Resolve com o número, ou com null se ele fechou sem confirmar.
  */
-function pedirNumero({ titulo, valorInicial = null, modo = "dinheiro", ajuda = "" }) {
+export function pedirNumero({ titulo, valorInicial = null, modo = "dinheiro", ajuda = "" }) {
   return new Promise((resolve) => {
     let valor = valorInicial;
     let confirmou = false;

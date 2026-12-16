@@ -24,6 +24,8 @@ endereço chega.
   deslocamento até o passageiro e espera desde a corrida anterior
 - Saída no formato exato da planilha de histórico (ver abaixo)
 - Backup em JSON e exportação em CSV (dias, registros, pausas e corridas)
+- Prontuário do carro: plano de manutenção que vence pelo odômetro das jornadas,
+  serviços feitos e sintomas, com alerta na tela Agora (ver "Manutenção")
 
 Fases seguintes: abastecimento com consumo real, alertas determinísticos,
 contexto (clima/trânsito) e os dashboards de análise.
@@ -121,6 +123,30 @@ jornada anterior tem registros, o dia já sabe onde está.
 
 A tela mostra a conta (`100 ao abrir + 10 nesta jornada`) para que um número
 errado salte aos olhos na hora, em vez de virar uma noite de dado ruim.
+
+## Manutenção
+
+O prontuário do carro mora em **Ajustes → Manutenção do carro**. A conta está em
+`js/manutencao.js` (pura, com testes) e a gravação em `js/prontuario.js`.
+
+- **Vence pelo odômetro que já se digita.** O odômetro atual é a maior leitura
+  conhecida: abertura e fechamento das jornadas, leituras importadas e km dos
+  serviços. Cada item vence por km ou por meses, o que chegar primeiro, e fica
+  "perto" com 10% do intervalo de km ou 30 dias.
+- **Item sem intervalo é pendência**, como "reinstalar a termostática": fica
+  pendente até ganhar um serviço.
+- **Sintoma em sistema de segurança nunca espera.** Freio, direção, pneus,
+  suspensão, vazamento de combustível ou gás e temperatura do motor: a resposta
+  é sempre "inspecione antes de rodar", e o aviso fica na tela Agora até ser
+  marcado como resolvido, mesmo com a jornada aberta.
+- **Sintoma é cruzado com o histórico.** Ao registrar um barulho no freio, a
+  folha mostra na hora há quantos km foi a última pastilha e se a inspeção
+  venceu. A regra nasceu de uma pastilha que caiu com a inspeção vencida e o
+  ronco classificado como "dá para esperar".
+- **O mesmo CSV do app OBD do Etios** (`tipo,id,nome,data,km,intervalo_km,
+  intervalo_meses,custo,local,obs,ref_km_app`). Importar substitui itens do
+  plano com o mesmo id, aplica as linhas `remover` e não duplica serviço nem
+  leitura. O prontuário também vai no backup JSON.
 
 ## Abastecimento
 

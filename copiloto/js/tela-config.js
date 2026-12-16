@@ -24,6 +24,7 @@ import * as IA from "./ia.js";
 import * as Mod from "./modelo.js";
 import * as treino from "./treino.js";
 import { abrirConfigDaIA, abrirPergunta } from "./tela-ia.js";
+import { abrirManutencao } from "./tela-manutencao.js";
 import { abrirEditorDeZonas, abrirDetalheDeZona } from "./tela-zonas.js";
 
 export function montarConfig(raiz) {
@@ -75,6 +76,20 @@ export function montarConfig(raiz) {
         "button",
         { type: "button", class: "botao botao--primario", onClick: () => abrirCusto() },
         "Registrar abastecimento ou gasto",
+      ),
+    ]),
+
+    secao("Manutenção do carro", [
+      el(
+        "p",
+        { class: "folha__ajuda" },
+        "Plano, serviços feitos e sintomas. Vence pelo odômetro que você já digita na jornada; " +
+          "o que estiver vencido ou for de segurança aparece na tela Agora."
+      ),
+      el(
+        "button",
+        { type: "button", class: "botao botao--primario", onClick: () => abrirManutencao() },
+        "Abrir prontuário",
       ),
     ]),
 
