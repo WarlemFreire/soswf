@@ -100,6 +100,10 @@ Atualize no fim de cada sessão de trabalho.
 - `js/prontuario-carga.js`: registros do carro pré-carregados a pedido do usuário (só item, km e
   data; nunca valores nem oficinas — o repo é público). Entra uma vez por `VERSAO_CARGA`
   (config `prontuarioCarga`); para acrescentar, some linhas e suba a versão.
+- **Fonte da verdade do histórico do carro:** Google Drive, pasta "Etios 2018 - Manutenção"
+  (Doc "Etios - Prontuário de manutenção (editável)", 19/11/2026, e o CSV consolidado
+  "Etios - Prontuário consolidado 2026-12-21.csv", com valores). Nunca deixar dado do carro só
+  no scratchpad: ele some quando o container é trocado (já aconteceu em 21/12/2026).
 - Origem: pastilha dianteira direita caiu em 15/12/2026 com 9.856 km de uso; inspeção estava vencida.
 
 ## Versões e CI
