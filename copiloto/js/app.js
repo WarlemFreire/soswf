@@ -19,6 +19,7 @@ import { nativo } from "./plataforma.js";
 import * as semaforo from "./semaforo.js";
 import * as jornadaNativa from "./jornada-nativa.js";
 import * as prontuario from "./prontuario.js";
+import { aplicarCarga } from "./prontuario-carga.js";
 
 const TELAS = {
   agora: () => {},
@@ -65,7 +66,18 @@ async function iniciar() {
   await store.carregarJornadaAberta();
   // O prontuário vence pelo odômetro das jornadas: fechar uma jornada (ou
   // qualquer mudança no store) recalcula, sem segurar a abertura do app.
-  prontuario.carregar().catch((erro) => console.warn("prontuário:", erro.message));
+  prontuario
+    .carregar()
+    .then(() => aplicarCarga())
+    .then((r) => {
+      if (!r) return;
+      mostrarToast({
+        titulo: "Prontuário do carro atualizado",
+        detalhe: `${r.servicos} serviços e ${r.plano} pendências. Ajustes › Manutenção do carro.`,
+        duracao: 9000,
+      });
+    })
+    .catch((erro) => console.warn("prontuário:", erro.message));
   store.assinar(() => prontuario.recarregarEmBreve());
   // Depois da jornada: o semáforo precisa da referência de aceite já carregada
   // para mandar cortes verdadeiros, e não zeros, ao serviço.

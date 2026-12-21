@@ -104,6 +104,7 @@ export const CONFIG_PADRAO = {
   // Marca de que o plano combinado (16 h, R$ 500) já foi posto na rotina, e a
   // rotina que existia antes dele, para poder voltar.
   planoCombinadoAplicado: false,
+  prontuarioCarga: 0,
   rotinaAnterior: null,
   // De onde vêm os cortes do semáforo. "auto": medidos nas ofertas dele por
   // faixa horária; enquanto a faixa não tem amostra, valem os manuais abaixo.

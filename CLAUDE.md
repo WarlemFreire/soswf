@@ -97,6 +97,9 @@ Atualize no fim de cada sessão de trabalho.
 - `js/tela-manutencao.js`: Ajustes › Manutenção do carro › Abrir prontuário; cartão na tela
   Agora (parado: tudo vencido; rodando: só segurança). CSV no formato do app obd2
   (`tipo,id,nome,data,km,intervalo_km,intervalo_meses,custo,local,obs,ref_km_app`).
+- `js/prontuario-carga.js`: registros do carro pré-carregados a pedido do usuário (só item, km e
+  data; nunca valores nem oficinas — o repo é público). Entra uma vez por `VERSAO_CARGA`
+  (config `prontuarioCarga`); para acrescentar, some linhas e suba a versão.
 - Origem: pastilha dianteira direita caiu em 15/12/2026 com 9.856 km de uso; inspeção estava vencida.
 
 ## Versões e CI
