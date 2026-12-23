@@ -10,13 +10,14 @@ import { cfg, salvarConfig } from "./config.js";
 
 // 1: pendências de dez/2026 e serviços citados na conversa.
 // 2: histórico completo do prontuário (Drive, 19/11/2026) + o que veio depois.
-export const VERSAO_CARGA = 2;
+// 3: módulo da bomba aberto em 23/12 (furo + emenda na tampa; trocar completo).
+export const VERSAO_CARGA = 3;
 
 const CSV = `tipo,id,nome,data,km,intervalo_km,intervalo_meses,custo,local,obs,ref_km_app
 plano,discos_dianteiros,Freio dianteiro: medir discos e revisar pinça direita,,,,,,,A pastilha direita caiu em 15/12/2026 com 9.856 km de uso; só as pastilhas foram trocadas. Medir espessura e empeno dos discos (trocar em par) e ver pistão e pinos da pinça direita,
 plano,chapa_protetora,Chapa protetora do disco esquerdo (raspando),,,,,,,Barulho de raspado do lado esquerdo,
-plano,flange_bomba,Tanque: flange da bomba ou mangueira do suspiro,,,,,,,Vaza por baixo do tanque ao completar e a bomba desarma no 1º estágio. Hipóteses: vedação/flange da bomba ou suspiro entupido (opinião do mecânico). Testar o suspiro antes de comprar,
-plano,boia_combustivel,Boia do combustível (sensor de nível),,,,,,,"Marca mais do que tem e desce em degraus. Trocar junto com a flange, aproveitando o tanque aberto",
+plano,flange_bomba,Módulo da bomba de combustível: trocar completo (furo + emenda na tampa),,,,,,,"Aberto em 23/12/2026: a tomada original estragou e alguém furou a tampa para passar o fio e ligou direto, com emenda em fita isolante em cima do tanque (risco de incêndio). O furo explica o vazamento só com o tanque cheio. Base das saídas de combustível parece trincada; crosta de combustível seco em toda a tampa. Códigos: Toyota 77020-0D270 / Bosch 0 580 314 597. Trocar o módulo completo e o conector (rabicho) da tomada; não tapar o furo nem reaproveitar a emenda. Até trocar, não completar o tanque",
+plano,boia_combustivel,Boia do combustível (sensor de nível),,,,,,,Marca mais do que tem e desce em degraus. Vem junto no módulo completo 77020-0D270: resolve na troca do módulo (confirmar na compra),
 plano,gnv_flauta,GNV: flauta / bico B (falha no cilindro 4),,,,,,,Software do mecânico acusou o bico B (vai para o cilindro 2); o OBD mostra falhas no cilindro 4. Medir a resistência dos bicos A–D e testar chicote cruzado antes de comprar a flauta,
 plano,farol_direito,Farol direito: fusível queimou 2x e há tensão com tudo desligado,,,,,,,"Com chave e farol desligados, medir tensão nos dois pinos do conector (deve dar 0 V) e o consumo da bateria em repouso (< 50 mA). Comparar com o esquerdo. LED só com resistor de carga e depois de achar a causa; LED em farol halógeno não é homologado",
 plano,farol_milha,Farol de milha: lente e lâmpada,,,,,,,Lente velha (eletricista). Conferir o tipo da lâmpada na antiga e comparar com o preço do conjunto completo,
