@@ -17,6 +17,7 @@ import { abrirFechamento } from "./tela-fechamento.js";
 import { escolherPausa } from "./tela-agora.js";
 import * as P from "./plano-dia.js";
 import * as TX from "./taxas-hora.js";
+import * as rastreio from "./rastreio.js";
 
 const REENVIO_MS = 5 * 60 * 1000;
 let ultimaAssinatura = null;
@@ -58,6 +59,7 @@ async function sincronizar(forcar = false) {
     pausas: estado.pausas,
     saldoDia: store.saldoDoDia(),
     escala: cfg("simularVigia") ? 60 : 1,
+    movimentoEm: rastreio.ultimoMovimento(),
   });
   const assinatura = assinaturaDoRetrato(retrato);
   const agora = Date.now();
@@ -78,9 +80,9 @@ async function sincronizar(forcar = false) {
 async function sincronizarAvisos() {
   const p = plugin();
   if (!p?.agendarPlano) return;
-  let carga = { marcos: [], metaDia: 0, chave: "" };
+  let carga = { marcos: [], metaDia: 0, chave: "", rua: [], pausas: [] };
   const rotina = cfg("rotina");
-  if (rotina && cfg("avisosPlano") !== false) {
+  if (rotina) {
     const taxas = TX.taxasEmCache() ?? (await TX.lerTaxas().catch(() => null));
     carga = P.avisosParaAgendar(rotina, Date.now(), {
       desde: store.jornadaAtiva()?.horaInicio ?? null,
@@ -88,7 +90,11 @@ async function sincronizarAvisos() {
       taxaPorHora: taxas?.porHora ?? [],
       taxaPadrao: taxas?.padrao ?? 0,
     });
+    // Sem os avisos do plano, os marcos não vão; meta e blocos seguem para o alerta de espera.
+    if (cfg("avisosPlano") === false) carga.marcos = [];
   }
+  carga.esperaLigada = cfg("esperaAlerta") !== false;
+  carga.esperaPasso = Number(cfg("esperaPasso")) || 10;
   const assinatura = JSON.stringify(carga);
   if (assinatura === ultimosAvisos) return;
   ultimosAvisos = assinatura;

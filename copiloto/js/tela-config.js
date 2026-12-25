@@ -169,6 +169,8 @@ export function montarConfig(raiz) {
         interruptor("Ler resultados em voz alta", "tts"),
         interruptor("Modo dirigindo", "modoDirigindo"),
         interruptor("Avisos do plano (pausas, fim de turno, meta)", "avisosPlano"),
+        interruptor("Alerta de espera (botão Em corrida / Livre na notificação)", "esperaAlerta"),
+        numero("Avisar quando a espera custar", "esperaPasso", { passo: 5, min: 5, max: 50, sufixo: "reais" }),
         numero("Avisar pausa longa após", "alertaPausaMin", { passo: 5, sufixo: "min" }),
       ]),
     ]),

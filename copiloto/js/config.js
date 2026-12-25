@@ -101,6 +101,11 @@ export const CONFIG_PADRAO = {
   // Avisos do plano do dia no celular (só no aplicativo): começo das pausas,
   // fim de cada turno com o caixa real, e meta do dia batida.
   avisosPlano: true,
+  // Alerta de espera (só no aplicativo): livre há tanto tempo que a espera já
+  // custou `esperaPasso` reais pelo R$/h que a meta exige. Botão "Em corrida /
+  // Livre" na notificação da jornada.
+  esperaAlerta: true,
+  esperaPasso: 10,
   // Marca de que o plano combinado (16 h, R$ 500) já foi posto na rotina, e a
   // rotina que existia antes dele, para poder voltar.
   planoCombinadoAplicado: false,

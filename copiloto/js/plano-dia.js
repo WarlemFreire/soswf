@@ -202,7 +202,7 @@ export function instanteDe(meiaNoite, minuto) {
  * Os avisos que o Android deve disparar: os marcos do plano vigente e os do dia
  * seguinte (para o celular avisar mesmo se o app não abrir amanhã cedo).
  *
- * @returns {{marcos: object[], metaDia: number, chave: string}}
+ * @returns {{marcos: object[], metaDia: number, chave: string, rua: number[][], pausas: number[][]}}
  */
 export function avisosParaAgendar(rotinaBruta, agora, { desde = null, metaPadrao = 0, taxaPorHora = [], taxaPadrao = 0 } = {}) {
   const rotina = normalizar(rotinaBruta);
@@ -214,6 +214,10 @@ export function avisosParaAgendar(rotinaBruta, agora, { desde = null, metaPadrao
   const marcos = [];
   let metaDia = 0;
   let chave = "";
+  // Blocos de rua e pausas do plano vigente, em instantes: o alerta de espera
+  // (Android) usa para saber quanto de rua sobra e quando o relógio para.
+  let rua = [];
+  let pausasAbs = [];
   for (let n = 0; n < 2; n++) {
     const base = new Date(meiaNoite);
     base.setDate(base.getDate() + n);
@@ -224,6 +228,9 @@ export function avisosParaAgendar(rotinaBruta, agora, { desde = null, metaPadrao
     if (n === 0) {
       metaDia = plano.itens.length ? meta : 0;
       chave = `${base.getFullYear()}-${base.getMonth() + 1}-${base.getDate()}`;
+      const abs = (x) => [base.getTime() + x.inicio * 60000, base.getTime() + x.fim * 60000];
+      rua = plano.itens.map(abs);
+      pausasAbs = plano.pausas.map(abs);
     }
     const total = plano.itens.length;
     for (const m of marcosDoDia(plano)) {
@@ -252,7 +259,7 @@ export function avisosParaAgendar(rotinaBruta, agora, { desde = null, metaPadrao
       }
     }
   }
-  return { marcos, metaDia, chave };
+  return { marcos, metaDia, chave, rua, pausas: pausasAbs };
 }
 
 export { MIN_DIA, DIAS };

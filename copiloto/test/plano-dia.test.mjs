@@ -170,4 +170,17 @@ teste("avisos: às 2h da madrugada vale o plano de ontem", () => {
   assert.equal(r.marcos[0].titulo, "Fim do turno 4 de 4");
 });
 
+teste("avisos: blocos de rua e pausas de hoje em instantes, para o alerta de espera", () => {
+  const dias = {};
+  for (let d = 0; d < 7; d++) dias[d] = blocos;
+  const agora = new Date(2026, 11, 7, 12, 0).getTime();
+  const r = P.avisosParaAgendar({ dias, metas: { 1: 500 } }, agora, { taxaPorHora });
+  assert.ok(r.rua.length > 0 && r.rua.every(([a, b]) => b > a));
+  assert.ok(r.pausas.length > 0 && r.pausas.every(([a, b]) => b > a));
+  const almoco = r.pausas.find(([a]) => new Date(a).getHours() === 13);
+  assert.ok(almoco, "almoço às 13h");
+  // Nenhuma pausa cai dentro de um bloco de rua.
+  for (const [pa, pb] of r.pausas) for (const [ra, rb] of r.rua) assert.ok(pb <= ra || pa >= rb);
+});
+
 if (!process.exitCode) console.log(`✓ ${passou} testes passaram`);

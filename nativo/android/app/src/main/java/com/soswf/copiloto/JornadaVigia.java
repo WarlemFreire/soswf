@@ -102,15 +102,28 @@ final class JornadaVigia {
         long ativo = e.ativoAgora(agora);
         boolean pausado = e.pausado();
         String saldo = "R$ " + reais(e.saldoDia) + " hoje";
+        // Livre / em corrida: o estado vai no titulo e o botao alterna sem abrir o app.
+        boolean comEspera = !pausado && EsperaVigia.ligado(contexto);
+        boolean emCorrida = comEspera && EsperaVigia.emCorrida(contexto);
+        String estado = "Em jornada";
+        if (comEspera) {
+            long desde = EsperaVigia.desde(contexto);
+            String hora = desde > 0 ? " desde " + new SimpleDateFormat("HH:mm", new Locale("pt", "BR")).format(new Date(desde)) : "";
+            estado = (emCorrida ? "🚗 Em corrida" : "✅ Livre") + hora;
+        }
         Notification.Builder b = construtor(contexto, CANAL_JORNADA)
                 .setContentTitle((pausado ? "Jornada pausada" + (e.pausaMotivo.isEmpty() ? "" : " · " + e.pausaMotivo)
-                        : "Em jornada") + (e.escala > 1 ? " · simulação 1 min = 1 h" : ""))
+                        : estado) + (e.escala > 1 ? " · simulação 1 min = 1 h" : ""))
                 .setContentText(pausado ? "Ativo " + duracao(ativo) + " · " + saldo : saldo)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setContentIntent(abrirApp(contexto, "", 20))
-                .setDeleteIntent(transmissao(contexto, JornadaReceiver.MOSTRAR_DE_NOVO, 21))
-                .addAction(acao(contexto, pausado ? "Retomar" : "Pausar", pausado ? "retomar" : "pausar", 22))
+                .setDeleteIntent(transmissao(contexto, JornadaReceiver.MOSTRAR_DE_NOVO, 21));
+        if (comEspera) {
+            b.addAction(new Notification.Action.Builder(null, emCorrida ? "✅ Livre" : "🚗 Em corrida",
+                    transmissao(contexto, JornadaReceiver.ESPERA_ALTERNAR, 24)).build());
+        }
+        b.addAction(acao(contexto, pausado ? "Retomar" : "Pausar", pausado ? "retomar" : "pausar", 22))
                 .addAction(acao(contexto, "Encerrar", "encerrar", 23));
         if (!pausado) {
             // O cronometro do Android conta sozinho a partir de `when`.

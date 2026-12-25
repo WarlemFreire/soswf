@@ -83,6 +83,8 @@ public class JornadaPlugin extends Plugin {
         }
         e.escala = escala;
         e.salvar(getContext());
+        // Espera antes da notificacao: o retrato pode ter virado a corrida em livre.
+        EsperaVigia.aoRetrato(getContext(), e, numero(d, "movimentoEm"));
         JornadaVigia.verificar(getContext());
         PlanoAvisos.verificarMeta(getContext(), JornadaEstado.ler(getContext()));
         chamada.resolve();
@@ -94,6 +96,12 @@ public class JornadaPlugin extends Plugin {
         JSObject d = chamada.getData();
         org.json.JSONArray marcos = d.optJSONArray("marcos");
         PlanoAvisos.salvar(getContext(), marcos, d.optDouble("metaDia", 0), d.optString("chave", ""));
+        // Alerta de espera: meta, blocos de rua e pausas do plano vigente, e a config.
+        EsperaVigia.salvarPlano(getContext(), d.optDouble("metaDia", 0), d.optJSONArray("rua"),
+                d.optJSONArray("pausas"), d.optDouble("esperaPasso", 10), d.optBoolean("esperaLigada", true));
+        EsperaVigia.avaliar(getContext());
+        JornadaEstado j = JornadaEstado.ler(getContext());
+        if (j.aberta) JornadaVigia.mostrar(getContext(), j);
         chamada.resolve();
     }
 

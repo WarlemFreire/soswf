@@ -10,6 +10,7 @@ javac -nowarn -d "$tmp" \
   "$raiz/android/app/src/main/java/com/soswf/copiloto/JornadaRegras.java" \
   "$raiz/android/app/src/main/java/com/soswf/copiloto/AtualizacaoEscolha.java" \
   "$raiz/android/app/src/main/java/com/soswf/copiloto/PlanoRegras.java" \
+  "$raiz/android/app/src/main/java/com/soswf/copiloto/EsperaRegras.java" \
   "$raiz/android/app/src/completo/java/com/soswf/copiloto/Oferta.java" \
   "$raiz"/scripts/teste-java/stub/com/soswf/copiloto/*.java \
   "$raiz"/scripts/teste-java/*.java

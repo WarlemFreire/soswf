@@ -78,4 +78,16 @@ teste("simulação muda a escala e a assinatura", () => {
   assert.notEqual(assinaturaDoRetrato(real), assinaturaDoRetrato(simulado));
 });
 
+teste("movimento do GPS vai no retrato e muda a assinatura de 2 em 2 min", () => {
+  const base = { jornada, registros: [], pausas: [], saldoDia: 0, agora: inicio + H };
+  const m0 = 1_700_000_000_000 - (1_700_000_000_000 % 120000);
+  const a = retratoDaJornada({ ...base, movimentoEm: m0 });
+  assert.equal(a.movimentoEm, m0);
+  assert.equal(retratoDaJornada(base).movimentoEm, 0);
+  const b = retratoDaJornada({ ...base, movimentoEm: m0 + 30000 });
+  assert.equal(assinaturaDoRetrato(a), assinaturaDoRetrato(b));
+  const c = retratoDaJornada({ ...base, movimentoEm: m0 + 130000 });
+  assert.notEqual(assinaturaDoRetrato(a), assinaturaDoRetrato(c));
+});
+
 console.log(`✓ ${passou} testes passaram`);

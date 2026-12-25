@@ -44,6 +44,7 @@ let acumulado = 0;
 let ultimoSalvoEm = 0;
 let gravar = null;
 let aoPontoAceito = null;
+let movimentoEm = 0;
 
 function plugin() {
   return globalThis.Capacitor?.Plugins?.BackgroundGeolocation ?? null;
@@ -117,6 +118,11 @@ export function kmAcumulado() {
   return acumulado;
 }
 
+/** Quando o carro andou de verdade pela última vez (0 sem rastreio ligado). */
+export function ultimoMovimento() {
+  return vigia != null ? movimentoEm : 0;
+}
+
 /**
  * Um ponto do GPS. Exportada para os testes: é aqui que mora toda a decisão,
  * e ela precisa ser verificável sem aparelho.
@@ -133,6 +139,8 @@ export function receber(posicao, agora = Date.now()) {
 
   if (!anterior) {
     anterior = ponto;
+    // Primeiro ponto: conta como "estava aqui agora", para notar parada desde já.
+    if (!movimentoEm) movimentoEm = ponto.quando;
     return;
   }
 
@@ -151,6 +159,7 @@ export function receber(posicao, agora = Date.now()) {
 
   acumulado += km;
   anterior = ponto;
+  movimentoEm = ponto.quando;
   // O ponto aceito vira rastro: é o fundo do editor de zonas, já que não existe
   // mapa de telha aqui (seria rede, e mandaria a posição dele para fora).
   aoPontoAceito?.(ponto);
@@ -177,4 +186,5 @@ export function zerarParaTeste() {
   ultimoSalvoEm = 0;
   gravar = null;
   aoPontoAceito = null;
+  movimentoEm = 0;
 }

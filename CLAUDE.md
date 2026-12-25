@@ -87,6 +87,14 @@ Atualize no fim de cada sessão de trabalho.
 - Dados reais do backup (33 jornadas): R$/h com pausas ≈ manhã 38, tarde 40, noite 39, pico 48.
   Usuário quer R$ 500 brutos/dia em 16 h de volante (9h–3h, 4 turnos, almoço/GNV/jantar).
 
+### Livre / em corrida e alerta de espera (nativo, `EsperaVigia` + `EsperaRegras`)
+- Um botão na notificação da jornada (7101) alterna 🚗 Em corrida ⇄ ✅ Livre sem abrir o app; o título mostra o estado e a hora.
+- Relógio da espera: conta livre (parado ou rodando); para em corrida, na pausa da jornada e nas pausas do plano. Recomeça ao tocar em Livre, ao abrir/retomar e ao lançar ganho.
+- `exige = (meta do plano − caixa) ÷ rua restante no plano`. Caixa = saldo do dia + estimativa das corridas (duração × exige no início dela); lançar total troca a estimativa pelo real e volta a livre.
+- Aviso (canal de perguntas, ID 7120) quando `min livre × exige ÷ 60` passa de `esperaPasso` (R$ 10); piso 5 min, teto 20 min; repete a cada +R$ 10. Sem aviso com exige 0 (meta batida/fim do plano).
+- Esquecimento (ID 7121): em corrida há 90 min, ou parado 10 min pelo GPS (`movimentoEm` do retrato) → [Livre] [Ainda em corrida].
+- O app manda `rua`/`pausas`/`esperaLigada`/`esperaPasso` em `agendarPlano`. Config: `esperaAlerta`, `esperaPasso` (Ajustes › No carro).
+
 ### Manutenção do carro (prontuário)
 - `js/manutencao.js` (puro, testado): plano padrão (17 itens), vence por km OU meses (o que vier
   antes); atenção ≤10% do km ou ≤30 dias; item sem intervalo = PENDENTE. Sistemas críticos
