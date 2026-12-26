@@ -52,7 +52,7 @@ public class BolhaServico extends Service {
     private static final int CINZA = 0xFF6B7280;
     private static final int VERMELHO = 0xFFE5484D;
 
-    private static BolhaServico vivo;
+    private static volatile BolhaServico vivo;
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable relogio = new Runnable() {
@@ -95,8 +95,11 @@ public class BolhaServico extends Service {
             parar(c);
             return;
         }
-        if (vivo != null) {
-            vivo.pintar();
+        BolhaServico v = vivo;
+        if (v != null) {
+            // Quem chama pode estar fora da linha principal (o plugin do Capacitor
+            // roda em outra thread); mexer na tela dali derruba o app.
+            v.h.post(v::pintar);
             return;
         }
         Intent i = new Intent(c, BolhaServico.class);
@@ -202,6 +205,10 @@ public class BolhaServico extends Service {
     /** Cor e texto pelo estado da jornada e da espera. */
     void pintar() {
         if (bolha == null) return;
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            h.post(this::pintar);
+            return;
+        }
         JornadaEstado j = JornadaEstado.ler(this);
         EsperaVigia.Estado s = EsperaVigia.ler(this);
         long agora = System.currentTimeMillis();
