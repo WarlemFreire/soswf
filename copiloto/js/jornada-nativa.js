@@ -42,8 +42,13 @@ export function iniciar() {
   }, 60 * 1000);
   plugin().addListener("pendencia", () => aplicarPendencias());
   globalThis.Capacitor?.Plugins?.App?.addListener?.("appStateChange", ({ isActive }) => {
-    if (isActive) aplicarPendencias();
+    if (isActive) {
+      aplicarPendencias();
+      // Pode ter voltado da tela de permissão: o botão flutuante aparece agora.
+      ligarBolha(cfg("bolhaFlutuante") !== false);
+    }
   });
+  ligarBolha(cfg("bolhaFlutuante") !== false);
   sincronizar(true);
   sincronizarAvisos();
   aplicarPendencias();
@@ -69,6 +74,7 @@ async function sincronizar(forcar = false) {
   if (retrato.aberta && !pediuPermissao) {
     pediuPermissao = true;
     try { await p.permissao(); } catch { /* sem permissão, o app segue igual */ }
+    avisarPermissaoDaBolha();
   }
   try { await p.atualizar(retrato); } catch { /* nativo indisponível: nada a fazer */ }
 }
@@ -99,6 +105,38 @@ async function sincronizarAvisos() {
   if (assinatura === ultimosAvisos) return;
   ultimosAvisos = assinatura;
   try { await p.agendarPlano(carga); } catch { /* nativo antigo sem o método */ }
+}
+
+/** Jornada aberta sem a permissão do botão flutuante: avisa uma vez, com o atalho. */
+async function avisarPermissaoDaBolha() {
+  if (cfg("bolhaFlutuante") === false) return;
+  const e = await estadoDaBolha();
+  if (!e || e.permitido) return;
+  mostrarToast({
+    titulo: "Botão flutuante desligado",
+    detalhe: "Permita \"Sobrepor a outros apps\" para ter Em corrida / Livre por cima da Uber e da 99.",
+    duracao: 15000,
+    tom: "alerta",
+    rotuloDoBotao: "PERMITIR",
+    aoDesfazer: () => abrirPermissaoBolha(),
+  });
+}
+
+/** Botão flutuante: liga/desliga no nativo. Devolve {permitido, ligada} ou null na web. */
+export async function ligarBolha(ligada, reexibir = false) {
+  const p = plugin();
+  if (!p?.bolha) return null;
+  try { return await p.bolha({ ligada, reexibir }); } catch { return null; }
+}
+
+export async function estadoDaBolha() {
+  const p = plugin();
+  if (!p?.bolhaEstado) return null;
+  try { return await p.bolhaEstado(); } catch { return null; }
+}
+
+export async function abrirPermissaoBolha() {
+  try { await plugin()?.abrirPermissaoBolha?.(); } catch { /* nativo antigo */ }
 }
 
 async function aplicarPendencias() {

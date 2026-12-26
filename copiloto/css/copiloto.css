@@ -1773,3 +1773,13 @@ button { cursor: pointer; border: 0; background: none; }
 .man__cruz { margin: 0; padding-left: 18px; color: var(--tinta-suave); display: grid; gap: 4px; }
 .chips--man { flex-wrap: wrap; }
 .chips--man .chip { padding: 10px 12px; font-size: 15px; }
+
+/* Situação do botão flutuante, nos Ajustes. */
+.campo__ajuda {
+  font-size: 0.85rem;
+  color: var(--tinta-suave);
+  padding: 4px 0 10px;
+  line-height: 1.4;
+}
+.campo__ajuda:empty { display: none; }
+.campo__ajuda .botao { margin-top: 8px; display: block; }

@@ -105,6 +105,36 @@ public class JornadaPlugin extends Plugin {
         chamada.resolve();
     }
 
+    /** Botao flutuante: liga/desliga; `reexibir` traz de volta o que foi escondido no X. */
+    @PluginMethod
+    public void bolha(PluginCall chamada) {
+        BolhaServico.configurar(getContext(), chamada.getBoolean("ligada", true), chamada.getBoolean("reexibir", false));
+        bolhaEstado(chamada);
+    }
+
+    @PluginMethod
+    public void bolhaEstado(PluginCall chamada) {
+        JSObject r = new JSObject();
+        r.put("permitido", BolhaServico.permitido(getContext()));
+        r.put("ligada", BolhaServico.ligada(getContext()));
+        chamada.resolve(r);
+    }
+
+    /** Abre a tela "Sobrepor a outros apps" do Copiloto. */
+    @PluginMethod
+    public void abrirPermissaoBolha(PluginCall chamada) {
+        Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                android.net.Uri.parse("package:" + getContext().getPackageName()))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getContext().startActivity(i);
+        } catch (RuntimeException semTela) {
+            getContext().startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:" + getContext().getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+        chamada.resolve();
+    }
+
     @PluginMethod
     public void pendencias(PluginCall chamada) {
         JornadaEstado e = JornadaEstado.ler(getContext());

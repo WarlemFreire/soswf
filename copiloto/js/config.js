@@ -105,6 +105,9 @@ export const CONFIG_PADRAO = {
   // custou `esperaPasso` reais pelo R$/h que a meta exige. Botão "Em corrida /
   // Livre" na notificação da jornada.
   esperaAlerta: true,
+  // Botão flutuante da jornada por cima dos apps (só no aplicativo; precisa de
+  // "Sobrepor a outros apps"). Toque abre o Copiloto; segurar abre a flor.
+  bolhaFlutuante: true,
   esperaPasso: 10,
   // Marca de que o plano combinado (16 h, R$ 500) já foi posto na rotina, e a
   // rotina que existia antes dele, para poder voltar.

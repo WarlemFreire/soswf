@@ -37,6 +37,17 @@
             </intent-filter>
         </receiver>
 
+        <!-- Botao flutuante da jornada (toque abre o app; segurar abre Em corrida /
+             Livre e Registrar). Primeiro plano para o Android nao matar o botao. -->
+        <service
+            android:name=".BolhaServico"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Botao flutuante da jornada do motorista, por cima dos apps de corrida" />
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -68,4 +79,9 @@
     <!-- "Buscar atualizacoes" instala o APK novo por cima, mantendo os dados.
          O motorista libera uma vez em "instalar apps desconhecidos". -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Botao flutuante da jornada por cima da Uber/99. O motorista concede em
+         "Sobrepor a outros apps"; sem isso o botao simplesmente nao aparece. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 </manifest>

@@ -27,6 +27,7 @@ import { abrirConfigDaIA, abrirPergunta } from "./tela-ia.js";
 import { abrirManutencao } from "./tela-manutencao.js";
 import { abrirEditorDeZonas, abrirDetalheDeZona } from "./tela-zonas.js";
 import { secaoAtualizacao } from "./atualizacao.js";
+import { ligarBolha, estadoDaBolha, abrirPermissaoBolha } from "./jornada-nativa.js";
 
 /**
  * Ajustes em blocos fechados. Eram treze seções abertas uma embaixo da outra e
@@ -69,6 +70,28 @@ function bloco(id, icone, titulo, resumo, secoes) {
 
 export function montarConfig(raiz) {
   limpar(raiz);
+
+  // Botão flutuante: só no aplicativo. Mostra se falta a permissão, com o atalho.
+  const situacaoDaBolha = el("div", { class: "campo__ajuda" });
+  const pintarBolha = async () => {
+    limpar(situacaoDaBolha);
+    const e = await estadoDaBolha();
+    if (!e) {
+      situacaoDaBolha.append("Só no aplicativo instalado.");
+      return;
+    }
+    if (cfg("bolhaFlutuante") === false) return;
+    if (e.permitido) {
+      situacaoDaBolha.append("✓ Aparece com a jornada aberta. Arraste até o X para esconder até a próxima jornada.");
+      return;
+    }
+    situacaoDaBolha.append(
+      "Falta permitir \"Sobrepor a outros apps\" para o Copiloto. ",
+      el("button", { type: "button", class: "botao botao--secundario", onClick: () => abrirPermissaoBolha() },
+        "Permitir sobrepor")
+    );
+  };
+  pintarBolha();
 
   const blocos = [
     bloco("metas", "🎯", "Metas e ritmo", "Metas do dia, faixa de R$/hora, faixas de R$/km", [
@@ -169,6 +192,10 @@ export function montarConfig(raiz) {
         interruptor("Ler resultados em voz alta", "tts"),
         interruptor("Modo dirigindo", "modoDirigindo"),
         interruptor("Avisos do plano (pausas, fim de turno, meta)", "avisosPlano"),
+        interruptor("Botão flutuante (toque abre o app; segure para Em corrida / Livre e Registrar)", "bolhaFlutuante", {
+          aoMudar: (ligado) => ligarBolha(ligado, true).then(() => pintarBolha()),
+        }),
+        situacaoDaBolha,
         interruptor("Alerta de espera (botão Em corrida / Livre na notificação)", "esperaAlerta"),
         numero("Avisar quando a espera custar", "esperaPasso", { passo: 5, min: 5, max: 50, sufixo: "reais" }),
         numero("Avisar pausa longa após", "alertaPausaMin", { passo: 5, sufixo: "min" }),

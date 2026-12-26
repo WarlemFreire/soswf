@@ -29,7 +29,7 @@ let toastAtual = null;
  * Toast grande com botao desfazer. O timer só corre com o app visivel — se o
  * motorista minimizou, os 8 segundos nao devem escorrer sem ele ver.
  */
-export function mostrarToast({ titulo, detalhe, aoDesfazer, duracao = DURACAO_TOAST_MS, tom = "ok" }) {
+export function mostrarToast({ titulo, detalhe, aoDesfazer, rotuloDoBotao = "DESFAZER", duracao = DURACAO_TOAST_MS, tom = "ok" }) {
   fecharToast();
 
   const raiz = document.getElementById("toast-area");
@@ -55,7 +55,7 @@ export function mostrarToast({ titulo, detalhe, aoDesfazer, duracao = DURACAO_TO
     const botao = document.createElement("button");
     botao.type = "button";
     botao.className = "toast__desfazer";
-    botao.textContent = "DESFAZER";
+    botao.textContent = rotuloDoBotao;
     botao.addEventListener("click", async () => {
       fecharToast();
       await aoDesfazer();

@@ -95,6 +95,11 @@ Atualize no fim de cada sessão de trabalho.
 - Esquecimento (ID 7121): em corrida há 90 min, ou parado 10 min pelo GPS (`movimentoEm` do retrato) → [Livre] [Ainda em corrida].
 - O app manda `rua`/`pausas`/`esperaLigada`/`esperaPasso` em `agendarPlano`. Config: `esperaAlerta`, `esperaPasso` (Ajustes › No carro).
 
+### Botão flutuante (`BolhaServico`, main)
+- Com a jornada aberta e "Sobrepor a outros apps" concedido. Toque abre o app; segurar abre a flor (alternar Em corrida/Livre ou Retomar, e Registrar); arrastar gruda na borda; arrastar até o X esconde até a próxima jornada (`escondidaEm`).
+- Serviço em primeiro plano `specialUse` cuja notificação É a 7101 (`JornadaVigia.notificacao`); `onDestroy` destaca a notificação se a jornada segue aberta. Android 12+ pode recusar iniciar com o app fechado: volta ao abrir o app.
+- Cor: verde + minutos livre, laranja depois do 1º alerta, azul em corrida, cinza em pausa (☕ pausa do plano). Config `bolhaFlutuante`.
+
 ### Manutenção do carro (prontuário)
 - `js/manutencao.js` (puro, testado): plano padrão (17 itens), vence por km OU meses (o que vier
   antes); atenção ≤10% do km ou ≤30 dias; item sem intervalo = PENDENTE. Sistemas críticos

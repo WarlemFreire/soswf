@@ -78,6 +78,7 @@ final class JornadaVigia {
     }
 
     static void parar(Context contexto) {
+        BolhaServico.parar(contexto);
         cancelar(contexto, ID_JORNADA);
         cancelar(contexto, ID_PERGUNTA);
         AlarmManager alarmes = (AlarmManager) contexto.getSystemService(Context.ALARM_SERVICE);
@@ -97,6 +98,13 @@ final class JornadaVigia {
 
     /** Notificacao permanente: tempo ativo correndo, saldo do dia, Pausar/Retomar e Encerrar. */
     static void mostrar(Context contexto, JornadaEstado e) {
+        notificar(contexto, ID_JORNADA, notificacao(contexto, e));
+        // O botao flutuante vive junto com a notificacao da jornada.
+        BolhaServico.garantir(contexto);
+    }
+
+    /** A notificacao da jornada; tambem e a do servico do botao flutuante. */
+    static Notification notificacao(Context contexto, JornadaEstado e) {
         criarCanais(contexto);
         long agora = System.currentTimeMillis();
         long ativo = e.ativoAgora(agora);
@@ -131,7 +139,7 @@ final class JornadaVigia {
         } else {
             b.setShowWhen(false);
         }
-        notificar(contexto, ID_JORNADA, b.build());
+        return b.build();
     }
 
     private static void perguntar(Context contexto, boolean pausado, long decorrido, boolean simulacao) {
