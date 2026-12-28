@@ -28,6 +28,7 @@ import { abrirManutencao } from "./tela-manutencao.js";
 import { abrirEditorDeZonas, abrirDetalheDeZona } from "./tela-zonas.js";
 import { secaoAtualizacao } from "./atualizacao.js";
 import { ligarBolha, estadoDaBolha, abrirPermissaoBolha } from "./jornada-nativa.js";
+import * as nuvem from "./nuvem.js";
 
 /**
  * Ajustes em blocos fechados. Eram treze seções abertas uma embaixo da outra e
@@ -215,6 +216,10 @@ export function montarConfig(raiz) {
 
     bloco("assistente", "💬", "Assistente", "Assistente opcional por IA: chave e modelo", [
       secaoAssistente(),
+    ]),
+
+    bloco("nuvem", "☁️", "Nuvem", nuvem.conectado() ? "Conectado · dados guardados na nuvem" : "Desconectado · dados só neste aparelho", [
+      secaoNuvem(),
     ]),
 
     bloco("dados", "💾", "Dados, backup e planilha", "Exportar, importar, CSV e apagar", [
@@ -1047,7 +1052,9 @@ function secaoDados() {
     el(
       "p",
       { class: "folha__ajuda" },
-      "Tudo fica só neste aparelho. Exporte de tempos em tempos — se o celular sumir, os dados vão junto."
+      nuvem.conectado()
+        ? "Com a nuvem ligada, tudo já sobe sozinho. O backup em arquivo fica como cópia extra."
+        : "Sem a nuvem, tudo fica só neste aparelho. Exporte de tempos em tempos — se o celular sumir, os dados vão junto."
     ),
     el(
       "div",
@@ -1073,12 +1080,132 @@ function secaoDados() {
   );
 }
 
+/**
+ * Nuvem: entrar com e-mail e senha. O aparelho continua salvando primeiro (sem
+ * sinal nada se perde); a fila sobe quando há internet.
+ */
+function secaoNuvem() {
+  const caixa = el("div");
+  let pararDeOuvir = null;
+
+  const quando = (ms) => {
+    if (!ms) return "ainda não";
+    const d = new Date(ms);
+    const hoje = new Date().toDateString() === d.toDateString();
+    const hora = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    return hoje ? `hoje às ${hora}` : `${d.toLocaleDateString("pt-BR")} às ${hora}`;
+  };
+
+  const formLogin = (s) => {
+    const email = el("input", { class: "campo-texto", type: "email", placeholder: "seu e-mail", autocomplete: "username", value: s.email || "" });
+    const senha = el("input", { class: "campo-texto", type: "password", placeholder: "senha", autocomplete: "current-password" });
+    const botao = el("button", { type: "button", class: "botao botao--primario" }, "Entrar");
+    botao.addEventListener("click", async () => {
+      vibrar();
+      botao.disabled = true;
+      botao.textContent = "Entrando…";
+      try {
+        await nuvem.entrar(email.value, senha.value);
+        mostrarToast({ titulo: "Conectado à nuvem", detalhe: "Subindo os dados deste aparelho e baixando o resto.", duracao: 6000 });
+      } catch (erro) {
+        mostrarToast({ titulo: "Não deu para entrar", detalhe: erro.message, tom: "alerta" });
+        botao.disabled = false;
+        botao.textContent = "Entrar";
+      }
+    });
+    return [
+      el("p", { class: "folha__ajuda" },
+        "Entre para guardar tudo na nuvem. O app continua salvando no celular primeiro — sem sinal nada se perde — e envia sozinho quando tiver internet. Em outro celular, é só entrar para baixar tudo."),
+      s.erro ? el("p", { class: "campo__ajuda" }, s.erro) : null,
+      el("div", { class: "campo campo--coluna" }, email, senha),
+      el("div", { class: "config__botoes" }, botao),
+    ].filter(Boolean);
+  };
+
+  const painel = (s, nPendentes) => {
+    const linha = s.sincronizando
+      ? "Sincronizando…"
+      : s.erro
+        ? `⚠️ ${s.erro}`
+        : nPendentes
+          ? `${nPendentes} alterações esperando internet.`
+          : "✓ Tudo guardado na nuvem.";
+    const botaoSenha = el("button", { type: "button", class: "botao botao--texto" }, "Trocar senha");
+    botaoSenha.addEventListener("click", () => abrirTrocaDeSenha());
+    return [
+      el("p", { class: "folha__ajuda" }, `Conectado como ${s.email}.`),
+      el("p", { class: "campo__ajuda" }, `${linha} Última sincronização: ${quando(s.ultimaSync)}.`),
+      el("div", { class: "config__botoes" },
+        el("button", {
+          type: "button", class: "botao botao--primario",
+          onClick: async () => {
+            vibrar();
+            try {
+              await nuvem.sincronizar();
+            } catch (erro) {
+              mostrarToast({ titulo: "Não sincronizou", detalhe: erro.message, tom: "alerta" });
+            }
+          },
+        }, "Sincronizar agora"),
+        botaoSenha,
+        el("button", {
+          type: "button", class: "botao botao--texto",
+          onClick: async () => {
+            vibrar();
+            await nuvem.sair();
+            mostrarToast({ titulo: "Desconectado", detalhe: "Os dados continuam neste aparelho." });
+          },
+        }, "Sair")
+      ),
+    ];
+  };
+
+  const pintar = async () => {
+    if (!caixa.isConnected && pararDeOuvir) {
+      pararDeOuvir();
+      pararDeOuvir = null;
+      return;
+    }
+    const s = nuvem.situacao();
+    const filhos = s.conectado ? painel(s, await nuvem.pendentes()) : formLogin(s);
+    caixa.replaceChildren(...filhos);
+  };
+  pararDeOuvir = nuvem.assinar(pintar);
+  pintar();
+  return secao("Conta", [caixa]);
+}
+
+function abrirTrocaDeSenha() {
+  const nova = el("input", { class: "campo-texto", type: "password", placeholder: "nova senha (8+ caracteres)", autocomplete: "new-password" });
+  let folha;
+  folha = abrirFolha({
+    titulo: "Trocar senha da nuvem",
+    conteudo: [el("div", { class: "campo campo--coluna" }, nova)],
+    rodape: [
+      el("button", {
+        type: "button", class: "botao botao--primario",
+        onClick: async () => {
+          try {
+            await nuvem.trocarSenha(nova.value);
+            folha.fechar?.();
+            mostrarToast({ titulo: "Senha trocada" });
+          } catch (erro) {
+            mostrarToast({ titulo: "Não trocou", detalhe: erro.message, tom: "alerta" });
+          }
+        },
+      }, "Salvar"),
+    ],
+  });
+}
+
 function confirmarApagar() {
   let folha;
   folha = abrirFolha({
     titulo: "Apagar tudo?",
     conteudo: [
-      el("p", { class: "folha__ajuda" }, "Isto apaga jornadas, registros e pausas deste aparelho. Não tem desfazer. Exporte um backup antes."),
+      el("p", { class: "folha__ajuda" }, nuvem.conectado()
+        ? "Isto apaga jornadas, registros e pausas deste aparelho E da nuvem. Não tem desfazer. Exporte um backup antes."
+        : "Isto apaga jornadas, registros e pausas deste aparelho. Não tem desfazer. Exporte um backup antes."),
       el(
         "div",
         { class: "acoes acoes--coluna" },

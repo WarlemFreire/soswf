@@ -5,7 +5,8 @@
 const DB_NAME = "copiloto";
 // 7 acrescentou o prontuario do carro (`manutencao_*`); 6 acrescentou `modelo`; 5 acrescentou `estrategias`; 4 acrescentou `trilha`; 3 acrescentou `orcamentos`; 2 acrescentou `ofertas`. A migracao e segura porque o onupgradeneeded abaixo
 // pula store que ja existe: quem ja tem dados so ganha a store nova, vazia.
-const DB_VERSION = 7;
+// 8 acrescentou `sync_fila`: o que mudou neste aparelho e ainda não subiu para a nuvem.
+const DB_VERSION = 8;
 
 // Stores das fases seguintes (custos, corridas, contextos) ja nascem aqui para
 // evitar uma migracao de schema quando a Fase 2 chegar.
@@ -37,9 +38,39 @@ const STORES = {
   manutencao_sintomas: { keyPath: "id", indexes: [["data", "data"]] },
   manutencao_leituras: { keyPath: "id" },
   config: { keyPath: "chave" },
+  // Fila da nuvem: uma linha por item alterado (loja + chave) e quando. Não é
+  // dado do usuário: não entra em backup nem sobe. Ver nuvem.js.
+  sync_fila: { keyPath: "k" },
 };
 
-export const NOMES_STORES = Object.keys(STORES);
+/** Stores com dado do usuário (backup, importação, nuvem). */
+export const NOMES_STORES = Object.keys(STORES).filter((n) => n !== "sync_fila");
+const CHAVE_DA_STORE = Object.fromEntries(Object.entries(STORES).map(([n, d]) => [n, d.keyPath]));
+
+// A fila só anda com a conta da nuvem ligada: sem conta, o rastro do GPS
+// encheria a fila para sempre. Ao entrar, nuvem.js enfileira tudo de uma vez.
+let filaLigada = false;
+export function ligarFila(ligada) {
+  filaLigada = !!ligada;
+}
+const ouvintesDaFila = new Set();
+/** Avisa quem sincroniza que há mudança nova (nuvem.js agenda o envio). */
+export function aoEnfileirar(fn) {
+  ouvintesDaFila.add(fn);
+  return () => ouvintesDaFila.delete(fn);
+}
+export const SEP_FILA = "\u0001";
+export function chaveDaFila(loja, chave) {
+  return loja + SEP_FILA + String(chave);
+}
+function enfileira(loja) {
+  return filaLigada && loja in STORES && loja !== "sync_fila";
+}
+function avisarFila() {
+  for (const fn of ouvintesDaFila) {
+    try { fn(); } catch { /* quem ouve não derruba a gravação */ }
+  }
+}
 
 let dbPromise = null;
 
@@ -86,27 +117,73 @@ function transacionar(store, modo, fn) {
   );
 }
 
+/**
+ * Grava/apaga na store e, se a nuvem estiver ligada, marca na fila na MESMA
+ * transação: ou os dois acontecem, ou nenhum. `semFila` é para o que veio da
+ * nuvem (não pode voltar para ela).
+ */
+async function escrever(loja, fn, { semFila = false } = {}) {
+  const conexao = await abrir();
+  const comFila = !semFila && enfileira(loja);
+  return new Promise((resolve, reject) => {
+    const tx = conexao.transaction(comFila ? [loja, "sync_fila"] : [loja], "readwrite");
+    const os = tx.objectStore(loja);
+    const marcar = comFila
+      ? (chave) => tx.objectStore("sync_fila").put({ k: chaveDaFila(loja, chave), loja, chave: String(chave), em: Date.now() })
+      : () => {};
+    let resultado;
+    Promise.resolve(fn(os, marcar)).then((r) => { resultado = r; }, reject);
+    tx.oncomplete = () => {
+      if (comFila) avisarFila();
+      resolve(resultado);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+function chaveDe(loja, valor) {
+  return valor?.[CHAVE_DA_STORE[loja]];
+}
+
 export const db = {
-  put: (store, valor) => transacionar(store, "readwrite", (s) => s.put(valor)),
+  put: (store, valor, opcoes) =>
+    escrever(store, (os, marcar) => {
+      os.put(valor);
+      marcar(chaveDe(store, valor));
+      return chaveDe(store, valor);
+    }, opcoes),
   get: (store, chave) => transacionar(store, "readonly", (s) => s.get(chave)),
   todos: (store) => transacionar(store, "readonly", (s) => s.getAll()),
-  remover: (store, chave) => transacionar(store, "readwrite", (s) => s.delete(chave)),
-  limpar: (store) => transacionar(store, "readwrite", (s) => s.clear()),
+  chaves: (store) => transacionar(store, "readonly", (s) => s.getAllKeys()),
+  remover: (store, chave, opcoes) =>
+    escrever(store, (os, marcar) => {
+      os.delete(chave);
+      marcar(chave);
+    }, opcoes),
+  limpar: (store, opcoes) =>
+    escrever(store, (os, marcar) =>
+      new Promise((ok) => {
+        // Apagar tudo também precisa subir: cada chave vira lápide na nuvem.
+        const req = os.getAllKeys();
+        req.onsuccess = () => {
+          for (const k of req.result) marcar(k);
+          os.clear();
+          ok();
+        };
+      }), opcoes),
 
   porIndice: (store, indice, valor) =>
     transacionar(store, "readonly", (s) => s.index(indice).getAll(valor)),
 
-  async putVarios(store, valores) {
-    const conexao = await abrir();
-    return new Promise((resolve, reject) => {
-      const tx = conexao.transaction(store, "readwrite");
-      const os = tx.objectStore(store);
-      for (const v of valores) os.put(v);
-      tx.oncomplete = () => resolve(valores.length);
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error);
-    });
-  },
+  putVarios: (store, valores, opcoes) =>
+    escrever(store, (os, marcar) => {
+      for (const v of valores) {
+        os.put(v);
+        marcar(chaveDe(store, v));
+      }
+      return valores.length;
+    }, opcoes),
 
   async despejarTudo() {
     const saida = {};

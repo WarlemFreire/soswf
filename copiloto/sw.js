@@ -1,7 +1,7 @@
 // sw.js — cache-first do app inteiro. O motorista trabalha em tunel, garagem e
 // area sem sinal; o app nao pode depender de rede em momento nenhum.
 
-const VERSAO = "copiloto-v34";
+const VERSAO = "copiloto-v35";
 
 const ARQUIVOS = [
   "./",
@@ -21,6 +21,7 @@ const ARQUIVOS = [
   "./js/keypad.js",
   "./js/metrics.js",
   "./js/navegacao.js",
+  "./js/nuvem.js",
   "./js/progresso.js",
   "./js/rotina.js",
   "./js/store.js",

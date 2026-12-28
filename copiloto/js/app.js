@@ -20,6 +20,7 @@ import * as semaforo from "./semaforo.js";
 import * as jornadaNativa from "./jornada-nativa.js";
 import * as prontuario from "./prontuario.js";
 import { aplicarCarga } from "./prontuario-carga.js";
+import * as nuvem from "./nuvem.js";
 
 const TELAS = {
   agora: () => {},
@@ -84,6 +85,15 @@ async function iniciar() {
   if (cfg("semaforoLigado")) semaforo.iniciar();
   // Notificação da jornada e vigia da jornada esquecida (só no APK).
   jornadaNativa.iniciar();
+  // Cópia principal na nuvem: sobe a fila e desce o que mudou em outro aparelho.
+  nuvem.iniciar();
+  document.addEventListener("copiloto:nuvem", async (e) => {
+    await carregarConfig();
+    await store.carregarJornadaAberta();
+    store.notificar();
+    const n = e.detail?.recebidos || 0;
+    if (n >= 50) mostrarToast({ titulo: "Dados baixados da nuvem", detalhe: `${n} itens atualizados neste aparelho.`, duracao: 7000 });
+  });
 
   let aberta = "agora";
   const abrirTela = (id, { doHistorico = false } = {}) => {

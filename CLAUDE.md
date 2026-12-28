@@ -95,6 +95,21 @@ Atualize no fim de cada sessão de trabalho.
 - Esquecimento (ID 7121): em corrida há 90 min, ou parado 10 min pelo GPS (`movimentoEm` do retrato) → [Livre] [Ainda em corrida].
 - O app manda `rua`/`pausas`/`esperaLigada`/`esperaPasso` em `agendarPlano`. Config: `esperaAlerta`, `esperaPasso` (Ajustes › No carro).
 
+### Nuvem (`nuvem.js`, Supabase da VPS)
+- Cópia principal em `supabase.soswf.com.br` (Supabase self-hosted na VPS, rede `soswf-rede`,
+  gateway `supabase-envoy:8000`, HTTPS pelo Nginx Proxy Manager). Tabela genérica
+  `public.copiloto_itens (user_id, loja, chave, dados jsonb, apagado, alterado_em, versao)`,
+  RLS por `auth.uid()`, sem DELETE (lápide). Esquema: `copiloto/nuvem/schema.sql` (idempotente).
+- Local-first: o IndexedDB continua sendo onde se grava (funciona sem sinal). `db.js` v8 tem a store
+  `sync_fila`; `put/putVarios/remover/limpar` marcam (loja, chave, em) **na mesma transação**, só
+  com a conta ligada (`ligarFila`). O que vem da nuvem grava com `{ semFila: true }`.
+- `sincronizar()`: no 1º login enfileira tudo do aparelho (vence a nuvem nos itens que ele tem);
+  sobe a fila em lotes de 300 (upsert `on_conflict=user_id,loja,chave`); desce `versao > cursor`.
+  Conflito: vence o maior `alterado_em` (trigger no banco + `deveAplicar` no app).
+- Login por e-mail e senha (cadastro aberto desligado; a conta é criada pelo admin). A chave no
+  código é a pública (anon). SMTP do Supabase é o falso de fábrica: não há e-mail de recuperação.
+- "Apagar todos os dados" com a nuvem ligada apaga também na nuvem (lápides).
+
 ### Botão flutuante (`BolhaServico`, main)
 - Com a jornada aberta e "Sobrepor a outros apps" concedido. Toque abre o app; segurar abre a flor (alternar Em corrida/Livre ou Retomar, e Registrar); arrastar gruda na borda; arrastar até o X esconde até a próxima jornada (`escondidaEm`).
 - Serviço em primeiro plano `specialUse` cuja notificação É a 7101 (`JornadaVigia.notificacao`); `onDestroy` destaca a notificação se a jornada segue aberta. Android 12+ pode recusar iniciar com o app fechado: volta ao abrir o app.
@@ -150,3 +165,5 @@ Atualize no fim de cada sessão de trabalho.
    semáforo lendo cartões reais da Uber e da 99 (nunca confirmado em aparelho real).
 2. Com aprovação, levar `claude/fusao-rota500` para `main` e publicar 2.0.0 estável.
 3. Limite conhecido: com ≥3 notificações agrupadas, a pergunta da jornada fica recolhida na cortina.
+4. Nuvem: falta o registro DNS `supabase` → 5.189.180.63 (usuário, na Hostinger), o proxy HTTPS no
+   NPM e um backup diário agendado da tabela (o usuário `agente` da VPS não tem crontab).
