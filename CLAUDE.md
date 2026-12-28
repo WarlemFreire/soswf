@@ -166,4 +166,5 @@ Atualize no fim de cada sessão de trabalho.
 2. Com aprovação, levar `claude/fusao-rota500` para `main` e publicar 2.0.0 estável.
 3. Limite conhecido: com ≥3 notificações agrupadas, a pergunta da jornada fica recolhida na cortina.
 4. Nuvem: falta o registro DNS `supabase` → 5.189.180.63 (usuário, na Hostinger), o proxy HTTPS no
-   NPM e um backup diário agendado da tabela (o usuário `agente` da VPS não tem crontab).
+   NPM. Backup diário já roda: container `copiloto-backup` (docker:cli, sono de 24 h) grava
+   `~/backups/copiloto/copiloto-*.sql.gz` na VPS e guarda 30 dias (o usuário `agente` não tem crontab).
